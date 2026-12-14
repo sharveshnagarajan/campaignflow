@@ -33,3 +33,49 @@ class Assistance(TestCase):
         self.assertEqual(post(self.owner).status_code, 503)
         model.suggest.side_effect = TimeoutError
         self.assertEqual(post(self.owner).status_code, 503)
+
+    @patch.dict(os.environ, CF_OLLAMA_MODEL="qwen2.5:1.5b")
+    def test_all_tasks(self):
+        from typing import get_args
+        from backend.assistance import Brief, GUIDANCE, ADVICE, Ollama
+
+        self.campaign(False)
+        self.client.post(self.path + "/transition", headers=self.owner, json={"status": "draft"})
+        self.assertEqual(set(GUIDANCE), set(get_args(Brief.model_fields["task"].annotation)))
+        for tone in ("formal", "friendly", "neutral"):
+            for task in GUIDANCE:
+                brief = {"task": task, "tone": tone, "text": "Visit our garden"}
+                expected = "Specify the garden opening hours." if task in ADVICE else "Explore the garden"
+                invalid = "Explore the garden" if task in ADVICE else "<bad>"
+                with self.subTest(task=task, tone=tone), patch.object(
+                        Ollama, "generate", side_effect=[{"suggestion": invalid}, {"suggestion": expected}]
+                ) as generate:
+                    response = self.client.post(self.path + "/assist", headers=self.owner, json=brief)
+                    self.assertEqual(response.json(), {"suggestion": expected})
+                    self.assertEqual(generate.call_count, 2)
+                    self.assertIn(GUIDANCE[task][0], generate.call_args.args[0]["system"])
+        self.assertEqual(self.client.get(self.path + "/content", headers=self.owner).json()["version"], 1)
+
+    @patch.dict(os.environ, CF_OLLAMA_MODEL="qwen2.5:1.5b")
+    @patch("backend.assistance.HTTPConnection")
+    def test_invalid_outputs_and_timeout(self, connection):
+        import json
+        from backend.assistance import Brief, Ollama
+
+        brief = Brief(task="seo title", tone="neutral", text="Garden")
+        conn = connection.return_value
+        response = conn.getresponse.return_value
+        response.status = 200
+        for raw in ('{', '{"suggestion":"a","suggestion":"b"}', '{"suggestion":"ok","extra":1}',
+                    '{"suggestion":false}', '{"suggestion":"   "}', '{"suggestion":"line\\nbreak"}',
+                    json.dumps({"suggestion": "a" * 61})):
+            response.read.return_value = json.dumps({"done": True, "response": raw}).encode()
+            conn.reset_mock()
+            with self.assertRaises(ValueError):
+                Ollama().suggest(brief)
+            self.assertEqual(conn.close.call_count, 2)
+        conn.reset_mock()
+        conn.request.side_effect = TimeoutError
+        with self.assertRaises(TimeoutError):
+            Ollama().suggest(brief)
+        self.assertEqual(conn.close.call_count, 1)

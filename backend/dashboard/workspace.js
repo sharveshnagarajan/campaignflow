@@ -467,7 +467,9 @@ $('purge-leads').addEventListener('click', () => run(async () => {
 }));
 
 let pendingCopy;
+let requestId = 0;
 function discardCopy() {
+  requestId += 1;
   pendingCopy = null;
   $('suggestion').textContent = '';
   $('use-copy').hidden = true;
@@ -476,10 +478,17 @@ $('suggest').addEventListener('click', () => run(async () => {
   discardCopy();
   const block = blocks[Number($('copy-index').value)];
   if (!block || !block.text.trim()) throw new Error('Choose a block containing text.');
+  const id = requestId;
+  const task = $('copy-task').value;
   const original = block.text;
   const result = await api(contentPath.replace(/\/content$/, '/assist'), 'POST', {
-    task: $('copy-task').value, tone: $('copy-tone').value, text: original,
+    task, tone: $('copy-tone').value, text: original,
   });
+  if (id !== requestId || block.text !== original || !blocks.includes(block)) return;
+  if (['quality recommendations', 'improvements'].includes(task)) {
+    $('suggestion').textContent = `Editorial advice for manual review — ${result.suggestion}`;
+    return;
+  }
   pendingCopy = { block, original, suggestion: result.suggestion };
   $('suggestion').textContent = result.suggestion;
   $('use-copy').hidden = false;
@@ -492,6 +501,7 @@ $('use-copy').addEventListener('click', () => run(async () => {
   renderBlocks();
   notice('Draft updated. Review it before saving.');
 }));
+['copy-task', 'copy-tone', 'copy-index'].forEach((id) => $(id).addEventListener('change', discardCopy));
 $('discard-copy').addEventListener('click', discardCopy);
 
 const localTime = (n) => new Date(n * 1000).toLocaleString();

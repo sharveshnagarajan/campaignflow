@@ -22,9 +22,12 @@ if __name__ == "__main__":
 
     class FictionalProvider:
         def suggest(self, brief):
+            if brief.task in {"quality recommendations", "improvements"}:
+                return {"suggestion": "Clarify the intended audience."}
             return {"suggestion": "Fictional suggestion for review"}
 
-    app.dependency_overrides[provider] = FictionalProvider
+    if os.getenv("CF_REAL_AI") != "1":
+        app.dependency_overrides[provider] = FictionalProvider
     identity.outbox = MailPipe()
     app.mount("/demo/eds", StaticFiles(directory="demo/eds", html=True))
     app.mount("/blocks", StaticFiles(directory="blocks"))

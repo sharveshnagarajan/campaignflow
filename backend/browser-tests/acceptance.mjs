@@ -93,14 +93,24 @@ try {
  await click('#campaign-list button','Page builder');
  await click('#add-block','Add block');
  await js("document.querySelector('#suggest').closest('details').open=true;document.querySelector('#blocks textarea').value='Original copy';document.querySelector('#blocks textarea').dispatchEvent(new Event('input'))");
- await click('#suggest','Request suggestion');
- assert.equal(await js("document.querySelector('#blocks textarea').value"),'Original copy');
- assert.equal(await js("document.querySelector('#suggestion').textContent"),'Fictional suggestion for review');
+ const real = env.CF_REAL_AI === '1';
+ for (const task of ['quality recommendations', 'improvements', 'headline']) {
+   await js(`document.querySelector('#copy-task').value='${task}';document.querySelector('#copy-task').dispatchEvent(new Event('change'));document.querySelector('#suggest').click()`);
+   await wait(()=>js("document.querySelector('#suggestion').textContent"),450);
+   assert.equal(await js("document.querySelector('#blocks textarea').value"),'Original copy');
+   assert.equal(await js("document.querySelector('#use-copy').hidden"),task !== 'headline');
+   if(task !== 'headline') {
+     await js("document.querySelector('#discard-copy').click()");
+     assert.equal(await js("document.querySelector('#suggestion').textContent"),'');
+   }
+ }
+ const reviewed=await js("document.querySelector('#suggestion').textContent");
+ if(!real) assert.equal(reviewed,'Fictional suggestion for review');
  await js("document.querySelector('#use-copy').click()");
  await wait(()=>js("document.querySelector('#notice').textContent.startsWith('Draft updated')"));
- assert.equal(await js("document.querySelector('#blocks textarea').value"),'Fictional suggestion for review');
+ assert.equal(await js("document.querySelector('#blocks textarea').value"),reviewed);
  await js("document.querySelector('#suggest').closest('details').open=false");
- console.log('PASS: mock suggestion reviewed and accepted without saving');
+ console.log(real?'Ollama':'fixture','PASS: suggestion reviewed and accepted without saving');
  await js("document.querySelector('#blocks textarea').value='Safe <img src=x onerror=alert(1)>';document.querySelector('#blocks textarea').dispatchEvent(new Event('input'))");
  assert.equal(await js("document.querySelector('#preview img')===null"),true);
  await click('#save-content','Save content');

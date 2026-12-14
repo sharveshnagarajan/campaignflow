@@ -2,7 +2,7 @@
 
 Local evaluation candidate for a multi-tenant campaign workspace. Use only fictional data and loopback services. The application includes approval snapshots, scoped moderation, consent receipts, durable scheduling, notifications, optional local writing assistance and EDS-compatible downloads.
 
-[User and API guide](docs/product/V2_GUIDE.md) · [Operations](deploy/V2_OPERATIONS.md) · [Architecture](docs/architecture/V2.md) · [Demo](docs/portfolio/V2_DEMO.md) · [Security](SECURITY.md) · [Tracker](docs/product/V2_DEVELOPMENT_TRACKER.md)
+[V2 report](docs/product/V2_FINAL_PROJECT_REPORT.md) · [User and API guide](docs/product/V2_GUIDE.md) · [Operations](deploy/V2_OPERATIONS.md) · [Architecture](docs/architecture/V2.md) · [Demo](docs/portfolio/V2_DEMO.md) · [Security](SECURITY.md) · [Tracker](docs/product/V2_DEVELOPMENT_TRACKER.md)
 
 ![CampaignFlow dashboard with fictional activity](docs/portfolio/screenshots/v2-analytics.png)
 

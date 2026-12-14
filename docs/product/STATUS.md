@@ -43,3 +43,8 @@ GitHub Actions run 49258535335 passed Compose build, PostgreSQL startup, migrati
 ## 2026-12-14 local v1.0.0 candidate
 
 Application commit 90595c5 passed all three GitHub workflows, including PostgreSQL application races, recovery, clean-install Chrome and Compose. The [final project report](FINAL_PROJECT_REPORT.md) supersedes earlier pending-work notes for this release.
+
+
+## V2 evaluation candidate
+
+Development continued from immutable v1.0.0 in an isolated worktree. See the [v2 evidence report](V2_FINAL_PROJECT_REPORT.md) and [milestone tracker](V2_DEVELOPMENT_TRACKER.md). Stable v2 publication remains gated.

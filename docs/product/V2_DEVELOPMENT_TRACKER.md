@@ -67,3 +67,9 @@ Phase 8 commit 4170110 passed Build 49353966305, Local release 49353966207 and D
 ### Candidate review
 
 Revoked approval now invalidates queued bindings, including reapproval of the same revision. Added browser checks for explicit acceptance of a deterministic suggestion without saving. Timed four-client run with CF_BENCH_SECONDS=45 on loopback recorded 38,026 authenticated reads, zero errors, 844.9/s, 4.54/7.06/10.33 ms median/p95/p99, 53.47 child CPU seconds and 162906112 native peak bytes including setup. Measured 102 SQL statements for a 100-brand page including membership. Outer join cut that to two with the same SQLite fixture and 30 measured fresh-session calls after warmup. Handler median was 4.658 ms before and 0.208 ms after. Added an API query budget test. Next verify CI, branch the local candidate and record exact release evidence.
+
+Development tip 58296a6 passed Build 49354603824, Local release 49354603832 and Compose 49354603958. 73 executions across 46 methods passed. Check the release branch for the separate candidate commit.
+
+### Phase 9 candidate
+
+The [final report](V2_FINAL_PROJECT_REPORT.md) records all nine gates. Phases 1, 2, 5, 6 and 8 met their local gates. Phases 3, 4, 7 and 9 are partial. Original roadmap 12/13 (92.3%), separate enhancements 7/9 (77.8%). The RC uses version 2.0.0-rc.1. Next confirm candidate checks by exact SHA using [Actions](https://github.com/sharveshnagarajan/campaignflow/actions?query=branch%3Arelease%2Fv2.0.0-local) before any further promotion. Real model and mixed-load validation remain open. Preserve the v1 default branch, demo worktree and stash. No stable release or deployment.

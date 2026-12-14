@@ -6,7 +6,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 from backend.quality import validate_campaign
 
-app = FastAPI(title="CampaignFlow API", version="1.0.0")
+app = FastAPI(title="CampaignFlow API", version="2.0.0-rc.1")
 
 class Draft(BaseModel):
     model_config = ConfigDict(extra="forbid")

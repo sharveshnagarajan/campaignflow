@@ -37,3 +37,5 @@ Next: runtime selection, CI and database foundation. No paid resources authorize
 2026-12-14: deployment Dockerfile draft and retention authorization/boundary tests added. Identity, cookie/CSRF, scheduled retention and PostgreSQL runtime validation pending.
 
 2026-12-14: Identity migration 0009, test outbox, verification, recovery, optional HTTPS cookies and CSRF checks, and per-organization retention command implemented. Local checks passed including 56 backend executions, SQLite migration round trip, lint and Chrome acceptance. No scheduler installed. External delivery, PostgreSQL runtime, hosted staging, monitoring, abuse reporting, Adobe authoring and later enhancements remain unverified or outstanding.
+## Deployment validation
+GitHub Actions run 49258535335 passed Compose build, PostgreSQL startup, migration revision 0008, health and workspace checks, container regression tests and cleanup. Dedicated PostgreSQL application tests and identity verification remain release blockers. No public deployment.

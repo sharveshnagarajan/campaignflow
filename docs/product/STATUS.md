@@ -39,3 +39,7 @@ Next: runtime selection, CI and database foundation. No paid resources authorize
 2026-12-14: Identity migration 0009, test outbox, verification, recovery, optional HTTPS cookies and CSRF checks, and per-organization retention command implemented. Local checks passed including 56 backend executions, SQLite migration round trip, lint and Chrome acceptance. No scheduler installed. External delivery, PostgreSQL runtime, hosted staging, monitoring, abuse reporting, Adobe authoring and later enhancements remain unverified or outstanding.
 ## Deployment validation
 GitHub Actions run 49258535335 passed Compose build, PostgreSQL startup, migration revision 0008, health and workspace checks, container regression tests and cleanup. Dedicated PostgreSQL application tests and identity verification remain release blockers. No public deployment.
+
+## 2026-12-14 local v1.0.0 candidate
+
+Application commit 90595c5 passed all three GitHub workflows, including PostgreSQL application races, recovery, clean-install Chrome and Compose. The [final project report](FINAL_PROJECT_REPORT.md) supersedes earlier pending-work notes for this release.

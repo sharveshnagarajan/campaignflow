@@ -1,7 +1,7 @@
 # Deployment preparation (not production approved)
 Build from repository root: docker build -f deploy/Dockerfile -t campaignflow:local .
 Use DATABASE_URL to configure SQLAlchemy. PostgreSQL requires a compatible psycopg driver, a provisioned database and migration verification; the Compose configuration has passed isolated GitHub Actions validation.
-Run migrations before starting the service. Do not expose this image publicly: identity verification, recovery, cookie/CSRF protection and production operational controls are outstanding. Docker runtime was not detected on the development machine.
+Run migrations before starting the service. Do not expose this image publicly: external mail and production operational controls remain outstanding. Docker runtime was not detected on the development machine.
 
 ## Local identity validation
 
@@ -16,8 +16,23 @@ Run from the project root with an explicit DATABASE_URL in the scheduler environ
     15 3 * * * cd /path/to/campaignflow && .venv/bin/python -m backend.retention --organization 42 --days 365 --apply
 
 Each run commits deletion and its audit event together. Configure one entry per opted-in organization. No schedule is installed automatically.
-## Local PostgreSQL Compose draft
+
+## Local PostgreSQL Compose
 
 Set CF_DB_PASSWORD and CF_DATABASE_URL in your shell or an untracked environment file. The URL must use the postgresql+psycopg scheme, user campaignflow, host db, port 5432 and database campaignflow; URL-encode the password. Run docker compose -f deploy/compose.yaml up --build. The application binds to loopback port 8001; the database has no published host port. The application command runs Alembic before startup. Stop with docker compose -f deploy/compose.yaml down (without -v to retain data).
 
-The PostgreSQL driver range is provisional and must be pinned and audited before release. Image build, PostgreSQL startup, migration to revision 0008, health endpoint and container regression suite passed GitHub Actions run 49258535335. The regression suite primarily uses SQLite fixtures; dedicated PostgreSQL application integration remains pending. This is local development only.
+The application uses psycopg 3.3.10. Compose checks migration 0009, workspace availability and container regressions with PostgreSQL 17. The separate Local release workflow runs real API requests against PostgreSQL 16. It uses a dedicated database named cf_test and fictional data. Never point it at a persistent database.
+
+## Reproduce the local benchmark
+
+With the repository virtual environment activated, run this in a subshell so the temporary database settings stay scoped to the test.
+
+```sh
+(
+  set -e
+  export DATABASE_URL="sqlite:///$(mktemp -d)/cf.sqlite3"
+  export CF_TEST_MAIL=1 CF_REQUIRE_VERIFIED=1 CF_COOKIE_SESSIONS=0
+  alembic -c backend/alembic.ini upgrade head
+  python -m backend.integration sqlite
+)
+```

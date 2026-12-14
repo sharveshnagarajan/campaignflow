@@ -1,4 +1,6 @@
-# CampaignFlow
+# CampaignFlow 1.0.0
+
+[Local release report](docs/product/FINAL_PROJECT_REPORT.md) · [Identity, retention and Compose](deploy/README.md)
 
 A local-first, multi-tenant marketing campaign management prototype built on Adobe Edge Delivery Services boilerplate with a standalone FastAPI workspace.
 
@@ -22,7 +24,7 @@ Captured from the actual local Chrome acceptance workflow using fictional test d
 
 ## Run locally
 
-From the repository root:
+Use Python 3.13 and Node 24. For browser acceptance, install Chrome and set CHROME to its executable path outside macOS. From the repository root run
 
 ```sh
 npm ci
@@ -47,7 +49,7 @@ See [demo workflow and interview notes](docs/portfolio/DEMO.md), [architecture](
 
 ## Scope and limitations
 
-This is a development MVP, not a production SaaS service. Email verification, password recovery and secure cookie integration remain unverified and excluded from this branch. PostgreSQL and Docker runtime integration are not validated. EDS export is a prototype, not a live Adobe authoring integration. No real customer data is required.
+Use fictional data on loopback. The default workspace uses bearer sessions. The Chrome suite tests verification and recovery with isolated test mail. Cookie sessions require HTTPS and an exact configured origin. GitHub Actions exercises PostgreSQL application requests separately from Compose startup. EDS export produces local HTML with authoring placeholders. Production mail, hosted staging and live Adobe authoring are outside this release.
 
 ## Attribution
 

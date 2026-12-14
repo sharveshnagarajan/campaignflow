@@ -19,6 +19,14 @@ class ContentTests(test_auth.AuthTests):
         data["blocks"].reverse()
         self.assertEqual(self.client.put(path,headers=a,json=data).json()["version"],2)
         self.assertEqual(self.client.get(path,headers=a).json()["blocks"][0]["type"],"cta")
-        self.client.post(base+f"/campaigns/{campaign}/transition",headers=a,json={"status":"in_review"})
-        data["version"]=2
+        self.assertEqual(self.client.get(path+"/quality",headers=a).json()["valid"],False)
+        self.assertEqual(self.client.get(path+"/history",headers=b).status_code,403)
+        self.assertEqual(self.client.get(path+"/history",headers=a).json(),[2,1])
+        self.assertEqual(self.client.post(path+"/restore",headers=a,json={"version":2,"source":1}).json()["version"],3)
+        data = {"version":0,"blocks":[{"type":"hero","text":"Hello"},{"type":"text","text":"Description"},{"type":"cta","text":"Explore","url":"https://example.test"}]}
+        data["version"]=3
+        self.assertEqual(self.client.put(path,headers=a,json=data).status_code,200)
+        self.assertTrue(self.client.get(path+"/quality",headers=a).json()["valid"])
+        self.assertEqual(self.client.post(base+f"/campaigns/{campaign}/transition",headers=a,json={"status":"in_review"}).status_code,200)
+        data["version"]=4
         self.assertEqual(self.client.put(path,headers=a,json=data).status_code,409)

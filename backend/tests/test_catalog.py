@@ -30,6 +30,8 @@ class CatalogTests(test_auth.AuthTests):
             session.commit()
         self.assertEqual(self.client.get(c,headers=b).status_code,200)
         self.assertEqual(self.client.delete(c,headers=b).status_code,403)
+        self.assertEqual(self.client.post(c+"/transition",headers=a,json={"status":"in_review"}).status_code,409)
+        self.assertEqual(self.client.put(c+"/content",headers=a,json={"version":0,"blocks":[{"type":"hero","text":"Hello"},{"type":"text","text":"Description"},{"type":"cta","text":"Explore","url":"https://example.test"}]}).status_code,200)
         self.assertEqual(self.client.post(c+"/transition",headers=a,json={"status":"in_review"}).status_code,200)
         self.assertEqual(self.client.put(c,headers=a,json=payload).status_code,409)
         self.assertEqual(self.client.post(c+"/transition",headers=a,json={"status":"draft"}).status_code,200)

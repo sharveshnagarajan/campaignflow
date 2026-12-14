@@ -48,6 +48,18 @@ try {
  await click('#close-builder','Close editor');
  await click('#campaign-list button','Page builder');
  assert.match(await js("document.querySelector('#preview').textContent"),/Safe <img/);
+ await click('#quality-report','Check saved quality');
+ assert.match(await js("document.querySelector('#findings').textContent"),/Blocked/);
+ await js("document.querySelector('#block-type').value='text'");
+ await click('#add-block','Add block');
+ await js("document.querySelectorAll('#blocks textarea')[1].value='Description';document.querySelectorAll('#blocks textarea')[1].dispatchEvent(new Event('input'))");
+ await js("document.querySelector('#block-type').value='cta'");
+ await click('#add-block','Add block');
+ await js("document.querySelectorAll('#blocks textarea')[2].value='Explore';document.querySelectorAll('#blocks textarea')[2].dispatchEvent(new Event('input'));document.querySelector('#blocks input').value='https://example.test';document.querySelector('#blocks input').dispatchEvent(new Event('input'))");
+ await click('#save-content','Save content');
+ await click('#quality-report','Check saved quality');
+ assert.match(await js("document.querySelector('#findings').textContent"),/Ready for review/);
+ await click('#restore-content','Restore revision');
  await click('#close-builder','Close editor');
  await click('#campaign-list button','Submit for review');
  assert.match(await js("document.querySelector('#campaign-list').textContent"),/in_review/);

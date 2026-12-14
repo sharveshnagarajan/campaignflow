@@ -127,6 +127,12 @@ def transition(org_id: int, item_id: int, data: Transition, record: Session = De
     if roles is None:
         raise HTTPException(409, "Transition unavailable")
     require_role(session, record.user_id, org_id, roles)
+    if data.status == "in_review":
+        from backend.content import latest, output
+        from backend.quality import validate_blocks
+        findings = validate_blocks(output(latest(session, item_id))["blocks"])
+        if any(f["severity"] == "critical" for f in findings):
+            raise HTTPException(409, "Resolve critical content quality findings before review")
     item.status = data.status
     save(session)
     return campaign_data(item)

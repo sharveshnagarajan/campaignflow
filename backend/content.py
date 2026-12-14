@@ -62,3 +62,31 @@ def write_content(org_id: int, item_id: int, data: DraftContent, record: Session
     session.add(row)
     save(session)
     return output(row)
+
+@router.get("/quality")
+def quality_report(org_id: int, item_id: int, record: Session = Depends(current_session), session: DBSession = Depends(db)):
+    from backend.quality import validate_blocks
+    require_role(session, record.user_id, org_id, READ)
+    scoped(session, Campaign, org_id, item_id)
+    data = output(latest(session, item_id))
+    findings = validate_blocks(data["blocks"])
+    return {"version": data["version"], "valid": not any(f["severity"] == "critical" for f in findings), "findings": findings}
+
+@router.get("/history")
+def history(org_id: int, item_id: int, record: Session = Depends(current_session), session: DBSession = Depends(db)):
+    require_role(session, record.user_id, org_id, READ)
+    scoped(session, Campaign, org_id, item_id)
+    return [r.version for r in session.scalars(select(ContentRevision).where(ContentRevision.campaign_id == item_id).order_by(ContentRevision.version.desc()).limit(100))]
+
+class RestoreInput(BaseModel):
+    version: int = Field(ge=0)
+    source: int = Field(gt=0)
+
+@router.post("/restore")
+def restore(org_id: int, item_id: int, data: RestoreInput, record: Session = Depends(current_session), session: DBSession = Depends(db)):
+    require_role(session, record.user_id, org_id, EDIT)
+    scoped(session, Campaign, org_id, item_id)
+    row = session.get(ContentRevision, (item_id, data.source))
+    if row is None:
+        raise HTTPException(404, "Revision not found")
+    return write_content(org_id, item_id, DraftContent(version=data.version, blocks=json.loads(row.blocks)), record, session)

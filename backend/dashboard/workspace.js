@@ -26,6 +26,7 @@ function reset() {
 }
 async function run(task) {
   if (busy) return;
+
   busy = true; notice('Loading…');
   const buttons = [...document.querySelectorAll('button')];
   buttons.forEach((b) => { b.disabled = true; });
@@ -103,7 +104,7 @@ async function signIn(register) {
 }
 $('login').addEventListener('submit', (e) => { e.preventDefault(); run(() => signIn(false)); });
 $('register').addEventListener('click', () => run(() => signIn(true)));
-$('logout').addEventListener('click', () => run(async () => { try { await api('/auth/logout', 'POST'); } finally { reset(); } }));
+$('logout').addEventListener('click', () => run(async () => { if (dirty() && !window.confirm('Discard unsaved changes?')) return; try { await api('/auth/logout', 'POST'); } finally { reset(); } }));
 $('org').addEventListener('change', () => run(selectOrg));
 $('organization').addEventListener('submit', (e) => { e.preventDefault(); run(async () => { const result = await api('/organizations', 'POST', values(e.target)); org = String(result.id); e.target.reset(); await organizations(); }); });
 $('brand').addEventListener('submit', (e) => { e.preventDefault(); run(async () => { await api(`${base()}/brands`, 'POST', values(e.target)); e.target.reset(); await refresh(); }); });
@@ -112,14 +113,16 @@ $('campaign').addEventListener('submit', (e) => { e.preventDefault(); run(async 
 let contentPath = '';
 let version = 0;
 let blocks = [];
+let saved = '[]';
+function dirty() { return JSON.stringify(blocks) !== saved; }
 function closeBuilder() {
-  contentPath = ''; version = 0; blocks = [];
-  $('builder').hidden = true; $('blocks').replaceChildren(); $('preview').replaceChildren();
+  contentPath = ''; version = 0; blocks = []; saved = '[]';
+  $('builder').hidden = true; document.querySelectorAll('#workspace aside, #brands, #campaigns').forEach((el) => { el.inert = false; }); $('blocks').replaceChildren(); $('preview').replaceChildren();
 }
 async function openBuilder(path, title) {
   const data = await api(`${path}/content`);
-  contentPath = `${path}/content`; version = data.version; blocks = data.blocks;
-  $('builder-title').textContent = title; $('builder').hidden = false; renderBlocks();
+  contentPath = `${path}/content`; version = data.version; blocks = data.blocks; saved = JSON.stringify(blocks); await loadHistory();
+  $('builder-title').textContent = title; $('builder').hidden = false; document.querySelectorAll('#workspace aside, #brands, #campaigns').forEach((el) => { el.inert = true; }); renderBlocks();
 }
 function preview() {
   $('preview').replaceChildren();
@@ -155,6 +158,26 @@ $('add-block').addEventListener('click', () => run(async () => {
   blocks.push({ type: $('block-type').value, text: '', url: '' }); renderBlocks();
 }));
 $('save-content').addEventListener('click', () => run(async () => {
-  const data = await api(contentPath, 'PUT', { version, blocks }); version = data.version;
+  const data = await api(contentPath, 'PUT', { version, blocks }); version = data.version; saved = JSON.stringify(blocks); await loadHistory();
 }));
-$('close-builder').addEventListener('click', closeBuilder);
+$('close-builder').addEventListener('click', () => {
+  if (!dirty() || window.confirm('Discard unsaved changes?')) closeBuilder();
+});
+window.addEventListener('beforeunload', (e) => { if (dirty()) { e.preventDefault(); } });
+async function loadHistory() {
+  const rows = await api(`${contentPath}/history`);
+  $('history').replaceChildren(...rows.map((v) => option(v, `Version ${v}`)));
+  $('findings').replaceChildren();
+}
+$('quality-report').addEventListener('click', () => run(async () => {
+  const result = await api(`${contentPath}/quality`);
+  $('findings').replaceChildren();
+  item($('findings'), `Saved version ${result.version}: ${result.valid ? 'Ready for review' : 'Blocked'}`);
+  result.findings.forEach((f) => item($('findings'), `${f.severity}: ${f.message}`));
+}));
+$('restore-content').addEventListener('click', () => run(async () => {
+  if (!window.confirm('Restore selected revision as a new draft?')) return;
+  const data = await api(`${contentPath}/restore`, 'POST', { version, source: Number($('history').value) });
+  version = data.version; blocks = data.blocks; saved = JSON.stringify(blocks);
+  renderBlocks(); await loadHistory();
+}));

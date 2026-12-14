@@ -1,5 +1,6 @@
 """Render only published snapshots, never drafts."""
 import json
+import time
 from html import escape
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import HTMLResponse
@@ -36,4 +37,34 @@ def page(organization: str, slug: str, session: Session = Depends(db)):
         else:
             tag = {"hero":"h1","heading":"h2","text":"p"}[block.type]
             parts.append(f"<{tag}>{text}</{tag}>")
+    parts.append('<form method="post" action="'
+                 f'/p/{escape(organization, quote=True)}/{escape(slug, quote=True)}/report">'
+                 '<button>Report this campaign to the workspace owner</button></form>')
     return HTMLResponse('<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/workspace/public.css"><title>'+escape(snapshot.title)+'</title><main>'+''.join(parts)+'</main></html>', headers={"Content-Security-Policy":"default-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; style-src 'self'; img-src 'self'", "X-Content-Type-Options":"nosniff","Cache-Control":"no-store","Referrer-Policy":"no-referrer"})
+
+
+@router.post("/p/{organization}/{slug}/report", response_class=HTMLResponse)
+def report(organization: str, slug: str, session: Session = Depends(db)):
+    """Record at most one owner-visible flag per campaign per day, without visitor data."""
+    from backend.auth import audit
+    from backend.catalog import lock_campaign
+    from backend.models import AuditEvent
+
+    org_id = session.scalar(select(Organization.id).where(Organization.slug == organization))
+    cid = session.scalar(select(Campaign.id).where(
+        Campaign.organization_id == org_id, Campaign.slug == slug, Campaign.status == "published"))
+    if cid is None:
+        raise HTTPException(404, "Page not found")
+    campaign = lock_campaign(session, org_id, cid)
+    if campaign.status != "published" or not session.get(Publication, cid):
+        raise HTTPException(404, "Page not found")
+    action = f"campaign_reported_{cid}"
+    recent = session.scalar(select(AuditEvent.id).where(
+        AuditEvent.organization_id == org_id, AuditEvent.action == action,
+        AuditEvent.created > int(time.time()) - 86400).limit(1))
+    if recent is None:
+        audit(session, None, org_id, action)
+        session.commit()
+    return HTMLResponse('<!doctype html><html lang="en"><title>Report received</title>'
+                        '<main><h1>Report received</h1><p>The workspace owner can review '
+                        'this flag in the audit log.</p></main></html>')

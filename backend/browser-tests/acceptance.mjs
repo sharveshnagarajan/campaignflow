@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import assert from 'node:assert/strict';
 const dir = await mkdtemp(join(tmpdir(), 'campaignflow-'));
-const env = { ...process.env, DATABASE_URL: 'sqlite:///' + dir + '/test.sqlite3' };
+const env = { ...process.env, CF_TEST_MAIL:'1', CF_REQUIRE_VERIFIED:'1', CF_COOKIE_SESSIONS:'0', DATABASE_URL: 'sqlite:///' + dir + '/test.sqlite3' };
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 const children = [];
 function launch(cmd,args) { const p=spawn(cmd,args,{env,stdio:'ignore'}); children.push(p); return p; }
@@ -13,7 +13,11 @@ let ws;
 try {
  const migration=launch('.venv/bin/alembic',['-c','backend/alembic.ini','upgrade','head']);
  assert.equal(await new Promise(r=>migration.on('exit',r)),0);
- launch('.venv/bin/python',['-m','uvicorn','backend.app:app','--host','127.0.0.1','--port','8765']);
+ const server=spawn('.venv/bin/python',['backend/browser-tests/server.py'],{env,stdio:['ignore','ignore','inherit','pipe']});
+ children.push(server);
+ const codes=[];
+ const {createInterface}=await import('node:readline');
+ createInterface({input:server.stdio[3]}).on('line',code=>codes.push(code));
  await wait(async()=> (await fetch('http://127.0.0.1:8765/api/v1/health')).ok);
  launch(process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',['--headless','--disable-gpu','--no-first-run','--remote-debugging-port=0','--user-data-dir='+dir+'/chrome','about:blank']);
  const port=await wait(async()=> (await readFile(dir+'/chrome/DevToolsActivePort','utf8')).split('\n')[0]);
@@ -34,12 +38,21 @@ try {
    await writeFile('docs/portfolio/screenshots/'+name+'.png',Buffer.from(result.data,'base64'));
  }
  const ready=()=>wait(()=>js("document.querySelector('#notice')?.textContent==='Ready'"));
- async function fill(form,data,button){await js(`(()=>{const f=document.querySelector(${JSON.stringify(form)});for(const [k,v] of Object.entries(${JSON.stringify(data)}))f.elements[k].value=v;f.querySelector(${JSON.stringify(button||'button')}).click()})()`);await ready();}
+ async function fill(form,data,button,expected){await js(`(()=>{const f=document.querySelector(${JSON.stringify(form)});for(const [k,v] of Object.entries(${JSON.stringify(data)}))f.elements[k].value=v;f.querySelector(${JSON.stringify(button||'button')}).click()})()`);if(expected) await wait(()=>js("document.querySelector('#notice').textContent.startsWith("+JSON.stringify(expected)+")")); else await ready();}
  async function click(selector,label){await js(`[...document.querySelectorAll(${JSON.stringify(selector)})].find(b=>b.textContent===${JSON.stringify(label)}).click()`);await ready();}
  await send('Page.enable');await send('Page.navigate',{url:'http://127.0.0.1:8765/workspace/'});
  await wait(()=>js("!!document.querySelector('#register') && document.readyState==='complete'"));
  const account={email:'alpha@example.test',password:'fictional-password-123'};
- await fill('#login',account,'#register');
+ async function register(data) {
+   await fill('#login',data,'#register','Email verification required');
+   assert.equal(await js("document.querySelector('#help').open"),true);
+   await wait(()=>codes.length);
+   codes.shift();
+   await fill('#request-code',{email:data.email},'button[value=verification]','Request accepted');
+   await fill('#verify',{token:await wait(()=>codes.shift())},null,'Email verified');
+   await fill('#login',data);
+ }
+ await register(account);
  assert.equal(await js("document.querySelector('#workspace').hidden"),false);
  await fill('#organization',{name:'Alpha',slug:'alpha'});
  await js("(()=>{const canvas=document.createElement('canvas');canvas.width=20;canvas.height=20;const transfer=new DataTransfer();const bytes=Uint8Array.from(atob(canvas.toDataURL().split(',')[1]),c=>c.charCodeAt(0));transfer.items.add(new File([bytes],'test.png',{type:'image/png'}));document.querySelector('#media-file').files=transfer.files;})()");
@@ -108,8 +121,14 @@ try {
  assert.match(await js("document.querySelector('#analytics-report').textContent"),/Page views: 1 · Enquiries: 1/);
  assert.equal((await fetch(publicUrl)).status,404);
  await capture('analytics');
+ await js("document.querySelector('#member-form input').value='private@example.test'");
+ assert.equal(await js("[...document.querySelectorAll('input,select,textarea')].filter(el=>!el.labels?.length&&!el.getAttribute('aria-label')).length"),0);
  await click('#logout','Sign out');
- await fill('#login',{email:'beta@example.test',password:account.password},'#register');
+ assert.equal(await js("document.querySelector('#member-form input').value"),'');
+ assert.equal(await js("document.querySelector('#builder-title').textContent"),'');
+ assert.equal(await js("document.querySelector('#lead-list').childElementCount"),0);
+ assert.equal(await js("document.activeElement===document.querySelector('#login input')"),true);
+ await register({email:'beta@example.test',password:account.password});
  await fill('#organization',{name:'Beta',slug:'beta'});
  assert.equal(await js("document.querySelector('#campaign-count').textContent"),'0');
  await click('#logout','Sign out');
@@ -125,5 +144,19 @@ try {
  assert.equal(await js('document.documentElement.scrollWidth <= innerWidth'),true);
  await click('#revoke-all','Sign out all sessions');
  assert.equal(await js("document.querySelector('#workspace').hidden"),true);
+ await js("document.querySelector('#help').open=true");
+ await fill('#request-code',{email:account.email},'button[value=recovery]','Request accepted');
+ account.password='new-fictional-password-456';
+ await fill('#recover',{token:await wait(()=>codes.shift()),password:account.password},null,'Password reset');
+ assert.equal(await js("document.querySelector('#recover input').value"),'');
+ await fill('#login',account);
+ await click('#logout','Sign out');
+ await send('Page.navigate',{url:'http://127.0.0.1:8765/demo/eds/'});
+ await wait(()=>js("document.documentElement.dataset.previewReady==='true'"));
+ assert.equal(await js("document.querySelector('.campaign-banner').getAttribute('aria-label')"),'Summer collection');
+ assert.equal(await js("document.querySelector('.campaign-action a').rel"),'noopener noreferrer');
+ assert.equal(await js("document.querySelector('.campaign-enquiry').getAttribute('role')"),'region');
+ assert.equal(await js(`(async()=>{const image=await import('/blocks/campaign-image/campaign-image.js');const b=document.querySelector('.campaign-image');b.append(document.createElement('img'));image.default(b);return b.querySelector('img').loading})()`),'lazy');
+ console.log('PASS: verification, recovery, all four local EDS decorators');
  console.log('PASS: real Chrome registration, login, organization, brand/campaign create and edit, review, return, logout, tenant UI isolation, mobile overflow');
 } finally {ws?.close();for(const p of children)p.kill();await sleep(1000);await rm(dir,{recursive:true,force:true});}

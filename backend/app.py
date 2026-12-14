@@ -1,4 +1,4 @@
-"""Development API; no authenticated write endpoints are exposed yet."""
+"""CampaignFlow local API."""
 from fastapi import Depends, FastAPI
 from fastapi.exceptions import RequestValidationError
 from fastapi.exception_handlers import request_validation_exception_handler
@@ -29,6 +29,8 @@ def quality(draft: Draft):
 async def validation_error(request, exc):
     if request.url.path.startswith("/api/v1/auth/"):
         return JSONResponse({"detail": "Invalid authentication input"}, status_code=422)
+    if request.url.path.startswith("/api/"):
+        return JSONResponse({"detail": "Invalid request input"}, status_code=422)
     return await request_validation_exception_handler(request, exc)
 
 
@@ -67,7 +69,8 @@ async def security_headers(request, call_next):
     response.headers.setdefault("X-Frame-Options", "DENY")
     response.headers.setdefault("Referrer-Policy", "no-referrer")
     response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
-    if request.url.path.startswith("/api/"):
+    response.headers.setdefault("Cross-Origin-Resource-Policy", "same-origin")
+    if request.url.path.startswith(("/api/", "/workspace", "/p/")):
         response.headers["Cache-Control"] = "no-store"
     if request.url.path.startswith("/workspace"):
         response.headers.setdefault("Content-Security-Policy", "default-src 'self'; img-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'")

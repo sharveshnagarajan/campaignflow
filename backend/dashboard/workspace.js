@@ -23,22 +23,40 @@ async function api(path, method = 'GET', data = undefined) {
   }
   return response.status === 204 ? null : response.json();
 }
+function clearPrivateFields() {
+  $('workspace').querySelectorAll('form').forEach((form) => form.reset());
+  $('media-file').value = '';
+  $('retention-days').value = '365';
+  $('campaign').elements.brand_id.replaceChildren();
+  $('brand-count').textContent = '0';
+  $('campaign-count').textContent = '0';
+  ['lead-list', 'audit-list', 'member-list', 'analytics-report', 'analytics-filter'].forEach((id) => $(id).replaceChildren());
+  metrics = [];
+}
 function reset() {
+  clearPrivateFields();
   token = ''; org = ''; role = ''; closeBuilder();
   $('auth').hidden = false; $('workspace').hidden = true; $('logout').hidden = true; $('revoke-all').hidden = true; $('security').hidden = true; $('member-list').replaceChildren(); $('audit-list').replaceChildren();
   clearImages(); assets = []; $('media-list').replaceChildren(); $('media').hidden = true;
   metrics = []; $('analytics-report').replaceChildren(); $('analytics-filter').replaceChildren(); $('analytics').hidden = true;
   $('lead-list').replaceChildren(); $('leads').hidden = true;
+  $('login').elements.email.focus();
   $('org').replaceChildren(); $('brand-list').replaceChildren(); $('campaign-list').replaceChildren();
 }
 async function run(task) {
   if (busy) return;
 
   busy = true; notice('Loading…');
-  const buttons = [...document.querySelectorAll('button')];
+  const buttons = [...document.querySelectorAll('button:enabled')];
   buttons.forEach((b) => { b.disabled = true; });
   $('org').disabled = true;
-  try { await task(); notice('Ready'); } catch (error) { notice(error.message); } finally { busy = false; $('org').disabled = false; buttons.forEach((b) => { b.disabled = false; }); }
+  try {
+    await task();
+    if ($('notice').textContent === 'Loading…') notice('Ready');
+  } catch (error) {
+    notice(error.message);
+    $('notice').focus();
+  } finally { busy = false; $('org').disabled = false; buttons.forEach((b) => { b.disabled = false; }); }
 }
 const values = (form) => Object.fromEntries(new FormData(form));
 function option(value, label) { const el = document.createElement('option'); el.value = value; el.textContent = label; return el; }
@@ -53,6 +71,7 @@ async function organizations() {
   await selectOrg();
 }
 async function selectOrg() {
+  clearPrivateFields();
   closeBuilder(); org = $('org').value; role = $('org').selectedOptions[0]?.dataset.role || '';
   await refresh();
 }
@@ -137,11 +156,41 @@ async function signIn(register) {
   const form = $('login'); if (!form.reportValidity()) return;
   const data = values(form);
   if (register) await api('/auth/register', 'POST', data);
-  const result = await api('/auth/login', 'POST', data);
+  let result;
+  try {
+    result = await api('/auth/login', 'POST', data);
+  } catch (error) {
+    form.elements.password.value = '';
+    if (error.message === 'Email verification required') {
+      $('help').open = true;
+      $('request-code').elements.email.value = data.email;
+    }
+    throw error;
+  }
+  $('help').open = false;
+  $('auth').querySelectorAll('form').forEach((el) => el.reset());
   token = result.access_token || 'cookie'; form.reset();
   $('auth').hidden = true; $('workspace').hidden = false; $('logout').hidden = false; $('revoke-all').hidden = false;
   await organizations();
+  $('workspace').setAttribute('tabindex', '-1');
+  $('workspace').focus();
 }
+function identityForm(id, path, message) {
+  $(id).addEventListener('submit', (event) => {
+    event.preventDefault();
+    const route = path || (event.submitter?.value === 'recovery' ? 'recovery/request' : 'verification/request');
+    const data = values(event.target);
+    run(async () => {
+      event.target.reset();
+      await api(`/auth/${route}`, 'POST', data);
+      notice(message);
+      $('notice').focus();
+    });
+  });
+}
+identityForm('request-code', '', 'Request accepted. Eligible accounts receive a code in the configured test outbox.');
+identityForm('verify', 'verification/confirm', 'Email verified. Sign in to continue.');
+identityForm('recover', 'recovery/confirm', 'Password reset. Sign in with your new password.');
 $('login').addEventListener('submit', (e) => { e.preventDefault(); run(() => signIn(false)); });
 $('register').addEventListener('click', () => run(() => signIn(true)));
 $('logout').addEventListener('click', () => run(async () => { if (dirty() && !window.confirm('Discard unsaved changes?')) return; try { await api('/auth/logout', 'POST'); } finally { reset(); } }));
@@ -157,12 +206,13 @@ let saved = '[]';
 function dirty() { return JSON.stringify(blocks) !== saved; }
 function closeBuilder() {
   contentPath = ''; version = 0; blocks = []; saved = '[]';
-  $('builder').hidden = true; document.querySelectorAll('#workspace aside, #brands, #campaigns, #leads, #media, #security').forEach((el) => { el.inert = false; }); $('blocks').replaceChildren(); $('preview').replaceChildren();
+  ['builder-title', 'findings', 'history'].forEach((id) => $(id).replaceChildren());
+  $('builder').hidden = true; document.querySelectorAll('#workspace aside, #brands, #campaigns, #leads, #media, #security, #analytics').forEach((el) => { el.inert = false; }); $('blocks').replaceChildren(); $('preview').replaceChildren();
 }
 async function openBuilder(path, title) {
   const data = await api(`${path}/content`);
   contentPath = `${path}/content`; version = data.version; blocks = data.blocks; saved = JSON.stringify(blocks); await loadHistory();
-  $('builder-title').textContent = title; $('builder').hidden = false; document.querySelectorAll('#workspace aside, #brands, #campaigns, #leads, #media, #security').forEach((el) => { el.inert = true; }); renderBlocks();
+  $('builder-title').textContent = title; $('builder').hidden = false; document.querySelectorAll('#workspace aside, #brands, #campaigns, #leads, #media, #security, #analytics').forEach((el) => { el.inert = true; }); renderBlocks();
 }
 function preview() {
   $('preview').replaceChildren();

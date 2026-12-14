@@ -75,6 +75,8 @@ def register(data: Credentials, request: Request, session: DBSession = Depends(d
         session.commit()
     except IntegrityError:
         session.rollback()
+        if os.getenv("CF_REQUIRE_VERIFIED") == "1":
+            return {"registered": True}
         raise HTTPException(409, "Registration unavailable")
     from backend.identity import issue
     issue(session,user,"verify")
@@ -151,7 +153,7 @@ def throttle(ip, email):
     with attempt_lock:
         keys = [("ip", ip, 60), ("account", email, 10)]
         for kind, value, limit in keys:
-            key = (kind, value)
+            key = (kind, digest(value))
             start, count = attempts.get(key, (now, 0))
             if now-start >= 60:
                 start, count = now, 0

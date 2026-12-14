@@ -88,3 +88,14 @@ class IdentityTests(test_auth.AuthTests):
         result = self.post("recovery/confirm", {"token": "secret", "password": "secret"})
         self.assertEqual(result.status_code, 422)
         self.assertNotIn("secret", result.text)
+
+    def test_registration_privacy_and_validation(self):
+        os.environ["CF_REQUIRE_VERIFIED"] = "1"
+        first = self.post("register")
+        duplicate = self.post("register")
+        self.assertEqual((first.status_code, first.json()), (duplicate.status_code, duplicate.json()))
+        self.assertEqual(len(outbox), 1)
+        self.assertEqual(first.headers["cache-control"], "no-store")
+        invalid = self.client.post("/api/v1/quality", json={"extra": "confidential"})
+        self.assertNotIn("confidential", invalid.text)
+        self.assertEqual(invalid.headers["cross-origin-resource-policy"], "same-origin")

@@ -1,5 +1,7 @@
 """Exercise the real app against an isolated, migrated test database."""
 import sys
+from statistics import median
+from time import perf_counter
 from concurrent.futures import ThreadPoolExecutor
 from threading import Barrier
 from uuid import uuid4
@@ -56,7 +58,45 @@ def exercise(client):
     return path
 
 
+def measure(label, task):
+    samples = []
+    for index in range(55):
+        start = perf_counter()
+        task()
+        if index >= 5:
+            samples.append((perf_counter() - start) * 1000)
+    print(f"{engine.dialect.name} {label} n=50 median={median(samples):.3f}ms "
+          f"p95={sorted(samples)[47]:.3f}ms")
+
+
+def benchmark(client, path):
+    version = 1
+
+    def write():
+        nonlocal version
+        data = {"version": version, "blocks": [{"type": "hero", "text": f"Draft {version}"}]}
+        response = client.put(path, json=data)
+        response.raise_for_status()
+        version += 1
+        assert response.json()["version"] == version
+
+    measure("organizations", lambda: client.get("/api/v1/organizations").raise_for_status())
+    measure("revision-write", write)
+    measure("content-read", lambda: client.get(path).raise_for_status())
+    campaign = int(path.split("/")[-2])
+    with engine.connect() as conn:
+        query = text("SELECT version FROM content_revisions WHERE campaign_id=:cid "
+                     "ORDER BY version DESC LIMIT 1")
+
+        def latest():
+            assert conn.scalar(query, {"cid": campaign}) == version
+
+        measure("latest-revision-sql", latest)
+
+
 if __name__ == "__main__":
+    if not __debug__:
+        raise SystemExit("Assertions must be enabled")
     if sys.argv[1:] == ["postgres"]:
         assert engine.dialect.name == "postgresql" and engine.url.database == "cf_test"
     elif sys.argv[1:] != ["sqlite"] or engine.dialect.name != "sqlite":
@@ -64,4 +104,4 @@ if __name__ == "__main__":
     with engine.connect() as conn:
         assert conn.scalar(text("select version_num from alembic_version")) == "0009"
     with TestClient(app) as client:
-        exercise(client)
+        benchmark(client, exercise(client))

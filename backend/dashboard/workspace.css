@@ -24,6 +24,7 @@ li { border-top: 1px solid #dce5dc; padding: 12px 0; overflow-wrap: anywhere; }
 
 @media (width <= 720px) { #workspace:not([hidden]) { grid-template-columns: 1fr; } main { padding: 14px; } }
 
+input, select, textarea { max-width: 100%; }
 #blocks textarea { width: 100%; min-height: 80px; font: inherit; }
 #preview { border: 1px solid #dce5dc; padding: 20px; border-radius: 12px; overflow-wrap: anywhere; }
 .preview-cta { display: inline-block; background: #d7f78b; padding: 10px 18px; border-radius: 8px; font-weight: 700; }
@@ -35,7 +36,7 @@ li { border-top: 1px solid #dce5dc; padding: 12px 0; overflow-wrap: anywhere; }
 .content section { scroll-margin-top: 20px; }
 nav a { padding: 6px 8px; border-radius: 6px; text-decoration: none; }
 nav a:hover { background: #eaf2e8; }
-input, select, textarea { max-width: 100%; }
+
 @media (width <= 480px) {
   .metrics { grid-template-columns: 1fr; }
   header { gap: 8px; }

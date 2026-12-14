@@ -40,6 +40,15 @@ try {
  assert.match(await js("document.querySelector('#brand-list').textContent"),/North revised/);
  prompts=['Winter','winter'];await click('#campaign-list button','Edit');
  assert.match(await js("document.querySelector('#campaign-list').textContent"),/Winter/);
+ await click('#campaign-list button','Page builder');
+ await click('#add-block','Add block');
+ await js("document.querySelector('#blocks textarea').value='Safe <img src=x onerror=alert(1)>';document.querySelector('#blocks textarea').dispatchEvent(new Event('input'))");
+ assert.equal(await js("document.querySelector('#preview img')===null"),true);
+ await click('#save-content','Save content');
+ await click('#close-builder','Close editor');
+ await click('#campaign-list button','Page builder');
+ assert.match(await js("document.querySelector('#preview').textContent"),/Safe <img/);
+ await click('#close-builder','Close editor');
  await click('#campaign-list button','Submit for review');
  assert.match(await js("document.querySelector('#campaign-list').textContent"),/in_review/);
  await click('#campaign-list button','Return to draft');

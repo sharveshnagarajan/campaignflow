@@ -15,3 +15,5 @@ Next: runtime selection, CI and database foundation. No paid resources authorize
 2026-12-14: dashboard implemented, organization list API added, JS/CSS lint and 15 test executions passed; Chrome headless initial rendering and assets verified. Interactive browser flows, edit forms and production session security pending.
 
 2026-12-14: prior CI passed. Chrome DevTools acceptance script passed real registration/login, organization and catalog creation, edits, review transitions, logout, tenant UI isolation and 390px overflow check. Native prompt editing added.
+
+2026-12-14: prior CI passed. Structured page builder, content revision migration and tenant-scoped read/write endpoints added. Chrome acceptance includes save/reopen and literal HTML preview check.

@@ -31,3 +31,6 @@ app.include_router(catalog_router)
 from pathlib import Path
 from fastapi.staticfiles import StaticFiles
 app.mount("/workspace", StaticFiles(directory=Path(__file__).parent / "dashboard", html=True), name="workspace")
+
+from backend.content import router as content_router
+app.include_router(content_router)

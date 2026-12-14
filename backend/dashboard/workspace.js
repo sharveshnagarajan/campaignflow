@@ -20,7 +20,7 @@ async function api(path, method = 'GET', data = undefined) {
   return response.status === 204 ? null : response.json();
 }
 function reset() {
-  token = ''; org = ''; role = '';
+  token = ''; org = ''; role = ''; closeBuilder();
   $('auth').hidden = false; $('workspace').hidden = true; $('logout').hidden = true;
   $('org').replaceChildren(); $('brand-list').replaceChildren(); $('campaign-list').replaceChildren();
 }
@@ -45,10 +45,11 @@ async function organizations() {
   await selectOrg();
 }
 async function selectOrg() {
-  org = $('org').value; role = $('org').selectedOptions[0]?.dataset.role || '';
+  closeBuilder(); org = $('org').value; role = $('org').selectedOptions[0]?.dataset.role || '';
   await refresh();
 }
 async function refresh() {
+  closeBuilder();
   $('brand-list').replaceChildren(); $('campaign-list').replaceChildren();
   $('brand-count').textContent = '0'; $('campaign-count').textContent = '0';
   const select = $('campaign').elements.brand_id; select.replaceChildren();
@@ -74,6 +75,7 @@ async function refresh() {
   campaigns.forEach((campaign) => {
     const row = item($('campaign-list'), `${campaign.title} · ${campaign.status}`);
     const path = `${base()}/campaigns/${campaign.id}`;
+    if (editor && campaign.status === 'draft') action(row, 'Page builder', async () => openBuilder(path, campaign.title));
     if (editor && campaign.status === 'draft') {
       action(row, 'Edit', async () => {
         const title = window.prompt('Campaign title', campaign.title);
@@ -106,3 +108,53 @@ $('org').addEventListener('change', () => run(selectOrg));
 $('organization').addEventListener('submit', (e) => { e.preventDefault(); run(async () => { const result = await api('/organizations', 'POST', values(e.target)); org = String(result.id); e.target.reset(); await organizations(); }); });
 $('brand').addEventListener('submit', (e) => { e.preventDefault(); run(async () => { await api(`${base()}/brands`, 'POST', values(e.target)); e.target.reset(); await refresh(); }); });
 $('campaign').addEventListener('submit', (e) => { e.preventDefault(); run(async () => { const data = values(e.target); data.brand_id = Number(data.brand_id); await api(`${base()}/campaigns`, 'POST', data); e.target.reset(); await refresh(); }); });
+
+let contentPath = '';
+let version = 0;
+let blocks = [];
+function closeBuilder() {
+  contentPath = ''; version = 0; blocks = [];
+  $('builder').hidden = true; $('blocks').replaceChildren(); $('preview').replaceChildren();
+}
+async function openBuilder(path, title) {
+  const data = await api(`${path}/content`);
+  contentPath = `${path}/content`; version = data.version; blocks = data.blocks;
+  $('builder-title').textContent = title; $('builder').hidden = false; renderBlocks();
+}
+function preview() {
+  $('preview').replaceChildren();
+  blocks.forEach((block) => {
+    const node = document.createElement(({ hero: 'h1', heading: 'h2' }[block.type] || 'p'));
+    node.textContent = block.text;
+    if (block.type === 'cta') node.className = 'preview-cta';
+    $('preview').append(node);
+  });
+}
+function renderBlocks() {
+  $('blocks').replaceChildren();
+  blocks.forEach((block, i) => {
+    const row = document.createElement('article');
+    const label = document.createElement('label');
+    label.textContent = block.type;
+    const input = document.createElement('textarea');
+    input.value = block.text; input.maxLength = 2000;
+    input.addEventListener('input', () => { block.text = input.value; preview(); });
+    label.append(input); row.append(label);
+    if (block.type === 'cta') {
+      const url = document.createElement('input'); url.type = 'url'; url.value = block.url; url.setAttribute('aria-label', 'CTA HTTPS URL');
+      url.addEventListener('input', () => { block.url = url.value; }); row.append(url);
+    }
+    action(row, 'Remove', async () => { blocks.splice(i, 1); renderBlocks(); });
+    if (i > 0) action(row, 'Move up', async () => { [blocks[i - 1], blocks[i]] = [blocks[i], blocks[i - 1]]; renderBlocks(); });
+    $('blocks').append(row);
+  });
+  preview();
+}
+$('add-block').addEventListener('click', () => run(async () => {
+  if (blocks.length >= 40) throw new Error('Maximum 40 blocks');
+  blocks.push({ type: $('block-type').value, text: '', url: '' }); renderBlocks();
+}));
+$('save-content').addEventListener('click', () => run(async () => {
+  const data = await api(contentPath, 'PUT', { version, blocks }); version = data.version;
+}));
+$('close-builder').addEventListener('click', closeBuilder);

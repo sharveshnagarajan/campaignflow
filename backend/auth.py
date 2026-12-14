@@ -69,17 +69,21 @@ def require_role(session, user_id, org_id, roles):
 def register(data: Credentials, request: Request, session: DBSession = Depends(db)):
     check_origin(request)
     throttle(request.client.host if request.client else "unknown", data.email.strip().lower())
+    if os.getenv("CF_REQUIRE_VERIFIED") == "1" and os.getenv("CF_TEST_MAIL") != "1":
+        raise HTTPException(503, "Verification transport unavailable")
+    from backend.identity import issue, deliver
     user = User(email=data.email.strip().lower(), password_hash=hasher.hash(data.password))
     session.add(user)
     try:
+        session.flush()
+        message = issue(session, user, "verify")
         session.commit()
     except IntegrityError:
         session.rollback()
         if os.getenv("CF_REQUIRE_VERIFIED") == "1":
             return {"registered": True}
         raise HTTPException(409, "Registration unavailable")
-    from backend.identity import issue
-    issue(session,user,"verify")
+    deliver(message)
     return {"registered": True}
 
 @router.post("/auth/login")

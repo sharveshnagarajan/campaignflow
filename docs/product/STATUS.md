@@ -43,3 +43,7 @@ GitHub Actions run 49258535335 passed Compose build, PostgreSQL startup, migrati
 ## 2026-12-14 local v1.0.0 candidate
 
 Application commit 90595c5 passed all three GitHub workflows, including PostgreSQL application races, recovery, clean-install Chrome and Compose. The [final project report](FINAL_PROJECT_REPORT.md) supersedes earlier pending-work notes for this release.
+
+## Isolated v1 follow-up · identity
+
+Based on the existing v1.0.0 tag. All six Mac ZIP entries matched the original checkout. The release already included the sentinel correction and secure session checks. Added transactional signup and verification issuance, throttled confirmations, explicit handling of disabled verification transport, independent recovery and verification lifetimes, and a controlled login/reset race test. Passed 13 identity executions, 63 total SQLite suite executions, Chrome, lint and a migrated PostgreSQL 17.12 integration run. The broader backlog remains 88.5% under the 13-item scoring method. No hosted capabilities were added. Additional cost ₹0.

@@ -88,3 +88,11 @@ class CampaignMetric(Base):
     campaign_id: Mapped[int] = mapped_column(ForeignKey("campaigns.id", ondelete="CASCADE"), primary_key=True)
     views: Mapped[int] = mapped_column(default=0)
     enquiries: Mapped[int] = mapped_column(default=0)
+
+class AuditEvent(Base):
+    __tablename__ = "audit_events"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    actor_id: Mapped[int | None]
+    organization_id: Mapped[int | None]
+    action: Mapped[str] = mapped_column(String(80))
+    created: Mapped[int]

@@ -29,3 +29,5 @@ Next: runtime selection, CI and database foundation. No paid resources authorize
 2026-12-14: previous CI passed; brand logo assignment, authenticated thumbnails and editor images, aggregate views/enquiries, filtered analytics, migration 0007. 32 backend executions and extended Chrome acceptance passed. Production load tests and byte quota test pending.
 
 2026-12-14: previous CI passed; EDS-style published snapshot export, three custom blocks, local fixture and document-authoring mapping added. Hosted Adobe preview and actual authoring round trip pending.
+
+2026-12-14: authentication throttling, session revocation, owner membership API, audit migration 0008 and security headers implemented. 41 backend executions and Chrome regression passed.

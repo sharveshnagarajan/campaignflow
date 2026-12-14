@@ -9,6 +9,8 @@ from backend.models import Base, User, Session, Membership
 
 class AuthTests(unittest.TestCase):
     def setUp(self):
+        from backend.auth import attempts
+        attempts.clear()
         import tempfile
         self.directory = tempfile.TemporaryDirectory()
         self.engine = make_engine("sqlite:///" + self.directory.name + "/test.sqlite3")

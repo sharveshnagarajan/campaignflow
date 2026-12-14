@@ -50,3 +50,19 @@ class MediaTests(test_auth.AuthTests):
             session.add_all([Asset(organization_id=org,name="Fixture",content=out.getvalue()) for _ in range(100)])
             session.commit()
         self.assertEqual(self.client.post(f"/api/v1/organizations/{org}/assets",headers=a,content=out.getvalue()).status_code,409)
+
+
+    def test_asset_byte_limit(self):
+        from sqlalchemy import text
+        from sqlalchemy.orm import Session
+        headers = self.account("bytes@example.test")
+        org = self.client.post("/api/v1/organizations", headers=headers,
+                               json={"name": "Bytes", "slug": "bytes"}).json()["id"]
+        with Session(self.engine) as db, db.begin():
+            db.execute(text("INSERT INTO assets (organization_id, name, content) "
+                            "VALUES (:org, 'Quota fixture', zeroblob(50000000))"), {"org": org})
+        image = io.BytesIO()
+        Image.new("RGB", (1, 1)).save(image, format="PNG")
+        result = self.client.post(f"/api/v1/organizations/{org}/assets",
+                                  headers=headers, content=image.getvalue())
+        self.assertEqual(result.status_code, 409)

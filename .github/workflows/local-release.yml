@@ -32,6 +32,10 @@ jobs:
         run: |
           alembic -c backend/alembic.ini upgrade head
           python -m backend.integration postgres
+          db="${{ job.services.db.id }}"
+          docker exec "$db" createdb -U postgres cf_restore
+          docker exec "$db" pg_dump -U postgres -Fc cf_test | docker exec -i "$db" pg_restore --exit-on-error -U postgres -d cf_restore
+          test "$(docker exec "$db" psql -U postgres -d cf_restore -Atc 'SELECT count(*) FROM content_revisions')" = 56
           alembic -c backend/alembic.ini downgrade base
           alembic -c backend/alembic.ini upgrade head
   clean-browser:

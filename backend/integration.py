@@ -1,5 +1,7 @@
 """Exercise the real app against an isolated, migrated test database."""
+import io
 import sys
+from PIL import Image
 from statistics import median
 from time import perf_counter
 from concurrent.futures import ThreadPoolExecutor
@@ -46,8 +48,28 @@ def exercise(client):
     campaign = client.post(base + "/campaigns", json=data).json()["id"]
     path = f"{base}/campaigns/{campaign}/content"
     draft = {"version": 0, "blocks": [{"type": "hero", "text": "Welcome"}]}
+    draft["blocks"].extend([
+        {"type": "text", "text": "Summer news"},
+        {"type": "cta", "text": "Browse summer collection", "url": "https://example.test"},
+        {"type": "enquiry", "text": "Ask about summer"},
+    ])
     race(lambda c: c.put(path, headers=headers, json=draft), [200, 409])
     assert client.get(path).json()["version"] == 1
+    transition = path.removesuffix("/content") + "/transition"
+    for status in ("in_review", "approved", "published"):
+        race(lambda c: c.post(transition, headers=headers, json={"status": status}), [200, 409])
+    public = f"/p/{key}/summer"
+    race(lambda c: c.get(public), [200, 200])
+    form = {"name": "Visitor", "email": "guest@example.test", "message": "Hello", "consent": "yes"}
+    race(lambda c: c.post(public + "/enquiry", data=form), [200, 200])
+    metrics = client.get(base + "/analytics").json()[0]
+    assert (metrics["views"], metrics["enquiries"]) == (2, 2)
+    assert len(client.get(base + "/leads").json()) == 2
+    assert client.post(transition, json={"status": "draft"}).is_success
+    image = io.BytesIO()
+    Image.new("RGB", (1, 1)).save(image, format="PNG")
+    race(lambda c: c.post(base + "/assets", headers=headers, content=image.getvalue()), [201, 201])
+    assert len(client.get(base + "/assets").json()) == 2
     assert client.post(auth + "recovery/request", json={"email": credentials["email"]}).is_success
     reset = {"token": outbox[-1][2], "password": uuid4().hex}
     race(lambda c: c.post(auth + "recovery/confirm", json=reset), [200, 400])

@@ -147,6 +147,7 @@ async function refresh() {
       link.href = `/p/${$('org').selectedOptions[0].dataset.slug}/${campaign.slug}`;
       link.textContent = 'View published page'; link.target = '_blank'; link.rel = 'noopener';
       row.append(link);
+      action(row, 'Export EDS HTML', () => download(`${path}/eds`, 'campaign.plain.html'));
     }
     if (manager && campaign.status === 'draft') action(row, 'Delete', async () => { if (window.confirm('Delete this draft?')) { await api(path, 'DELETE'); await refresh(); } });
   });
@@ -298,13 +299,19 @@ async function loadLeads() {
     action(row, 'Delete lead', async () => { if (window.confirm('Permanently delete this enquiry?')) { await api(`${base()}/leads/${lead.id}`, 'DELETE'); await loadLeads(); } });
   });
 }
-$('export-leads').addEventListener('click', () => run(async () => {
-  const response = await fetch(`/api/v1${base()}/leads.csv`, { headers: { ...(token !== 'cookie' ? { Authorization: `Bearer ${token}` } : {}), 'X-CF-CSRF': '1' } });
+async function download(path, filename) {
+  const headers = token === 'cookie' ? {} : { Authorization: `Bearer ${token}` };
+  const response = await fetch(`/api/v1${path}`, { headers });
+  if (response.status === 401) reset();
   if (!response.ok) throw new Error('Export failed');
   const url = URL.createObjectURL(await response.blob());
-  const link = document.createElement('a'); link.href = url; link.download = 'leads.csv'; link.click();
-  URL.revokeObjectURL(url);
-}));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  link.click();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+$('export-leads').addEventListener('click', () => run(() => download(`${base()}/leads.csv`, 'leads.csv')));
 
 async function loadMedia() {
   assets = await api(`${base()}/assets`);

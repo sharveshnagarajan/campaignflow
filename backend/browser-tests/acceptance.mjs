@@ -106,6 +106,21 @@ try {
  assert.equal((await fetch('http://127.0.0.1:8765/p/alpha/winter')).status,404);
  await click('#campaign-list button','Publish');
  await capture('workspace');
+ await send('Browser.setDownloadBehavior',{behavior:'allow',downloadPath:dir});
+ await click('#campaign-list button','Export EDS HTML');
+ const exported=await wait(()=>readFile(join(dir,'campaign.plain.html'),'utf8'));
+ const decorated=await js(`(async()=>{
+   const doc=new DOMParser().parseFromString(${JSON.stringify(exported)},'text/html');
+   for (const name of ['banner','action','image','enquiry']){
+     const mod=await import('/blocks/campaign-'+name+'/campaign-'+name+'.js');
+     mod.default(doc.querySelector('.campaign-'+name));
+   }
+   return [doc.querySelector('.campaign-banner').getAttribute('aria-label'),
+     doc.querySelector('a').rel,doc.querySelector('.campaign-enquiry').getAttribute('role'),
+     doc.querySelectorAll('script,form,img').length];
+ })()`);
+ assert.match(decorated[0],/Safe <img/);
+ assert.deepEqual(decorated.slice(1),['noopener noreferrer','region',0]);
  const publicUrl='http://127.0.0.1:8765/p/alpha/winter';
  const published=await fetch(publicUrl);
  assert.equal(published.status,200);

@@ -19,3 +19,5 @@ Next: runtime selection, CI and database foundation. No paid resources authorize
 2026-12-14: prior CI passed. Structured page builder, content revision migration and tenant-scoped read/write endpoints added. Chrome acceptance includes save/reopen and literal HTML preview check.
 
 2026-12-14: previous CI passed; saved revision quality report, review gate, history and restore endpoints, dashboard controls and unsaved-change guards added. Backend 19 executions and Chrome acceptance passed.
+
+2026-12-14: previous CI passed; approval snapshot migration, reviewer authorization, locked campaign mutations, local public renderer and dashboard publish/unpublish controls implemented. 23 backend executions and Chrome acceptance passed. Production concurrency and membership provisioning pending.

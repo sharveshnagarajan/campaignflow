@@ -92,7 +92,7 @@ def create_org(data: OrgInput, record: Session = Depends(current_session), sessi
 
 @router.get("/organizations/{org_id}")
 def get_org(org_id: int, record: Session = Depends(current_session), session: DBSession = Depends(db)):
-    membership = require_role(session, record.user_id, org_id, {"owner", "admin", "author", "viewer"})
+    membership = require_role(session, record.user_id, org_id, {"owner", "admin", "author", "viewer", "reviewer"})
     org = session.get(Organization, org_id)
     return {"id": org.id, "name": org.name, "role": membership.role}
 

@@ -53,3 +53,10 @@ class ContentRevision(Base):
     campaign_id: Mapped[int] = mapped_column(ForeignKey("campaigns.id", ondelete="CASCADE"), primary_key=True)
     version: Mapped[int] = mapped_column(primary_key=True)
     blocks: Mapped[str] = mapped_column(String)
+
+class Publication(Base):
+    __tablename__ = "publications"
+    campaign_id: Mapped[int] = mapped_column(ForeignKey("campaigns.id", ondelete="CASCADE"), primary_key=True)
+    version: Mapped[int]
+    title: Mapped[str] = mapped_column(String(200))
+    blocks: Mapped[str] = mapped_column(String)

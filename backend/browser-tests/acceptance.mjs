@@ -64,6 +64,16 @@ try {
  await click('#campaign-list button','Submit for review');
  assert.match(await js("document.querySelector('#campaign-list').textContent"),/in_review/);
  await click('#campaign-list button','Return to draft');
+ await click('#campaign-list button','Submit for review');
+ await click('#campaign-list button','Approve');
+ assert.equal((await fetch('http://127.0.0.1:8765/p/alpha/winter')).status,404);
+ await click('#campaign-list button','Publish');
+ const publicUrl='http://127.0.0.1:8765/p/alpha/winter';
+ const published=await fetch(publicUrl);
+ assert.equal(published.status,200);
+ assert.match(await published.text(),/&lt;img/);
+ await click('#campaign-list button','Unpublish');
+ assert.equal((await fetch(publicUrl)).status,404);
  await click('#logout','Sign out');
  await fill('#login',{email:'beta@example.test',password:account.password},'#register');
  await fill('#organization',{name:'Beta',slug:'beta'});

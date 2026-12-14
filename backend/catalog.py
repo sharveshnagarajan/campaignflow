@@ -1,16 +1,17 @@
 """Organization-scoped catalog operations."""
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session as DBSession
 from backend.auth import current_session, db, require_role
 from backend.models import Brand, Campaign, Session
 
 router = APIRouter(prefix="/api/v1/organizations/{org_id}")
-READ = {"owner", "admin", "author", "viewer"}
+READ = {"owner", "admin", "author", "viewer", "reviewer"}
 MANAGE = {"owner", "admin"}
 EDIT = MANAGE | {"author"}
+REVIEW = MANAGE | {"reviewer"}
 
 class BrandInput(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
@@ -31,6 +32,13 @@ def scoped(session, model, org_id, item_id):
     if item is None:
         raise HTTPException(404, "Resource not found")
     return item
+
+def lock_campaign(session, org_id, item_id):
+    # Acquire a database write lock before reading lifecycle state.
+    result = session.execute(update(Campaign).where(Campaign.organization_id == org_id, Campaign.id == item_id).values(status=Campaign.status))
+    if result.rowcount != 1:
+        raise HTTPException(404, "Resource not found")
+    return scoped(session, Campaign, org_id, item_id)
 
 def save(session):
     try:
@@ -99,7 +107,7 @@ def get_campaign(org_id: int, item_id: int, record: Session = Depends(current_se
 @router.put("/campaigns/{item_id}")
 def update_campaign(org_id: int, item_id: int, data: CampaignInput, record: Session = Depends(current_session), session: DBSession = Depends(db)):
     require_role(session, record.user_id, org_id, EDIT)
-    item = scoped(session, Campaign, org_id, item_id)
+    item = lock_campaign(session, org_id, item_id)
     if item.status != "draft":
         raise HTTPException(409, "Only drafts can be edited")
     scoped(session, Brand, org_id, data.brand_id)
@@ -111,7 +119,7 @@ def update_campaign(org_id: int, item_id: int, data: CampaignInput, record: Sess
 @router.delete("/campaigns/{item_id}", status_code=204)
 def delete_campaign(org_id: int, item_id: int, record: Session = Depends(current_session), session: DBSession = Depends(db)):
     require_role(session, record.user_id, org_id, MANAGE)
-    item = scoped(session, Campaign, org_id, item_id)
+    item = lock_campaign(session, org_id, item_id)
     if item.status != "draft":
         raise HTTPException(409, "Only drafts can be deleted")
     session.delete(item)
@@ -119,20 +127,34 @@ def delete_campaign(org_id: int, item_id: int, record: Session = Depends(current
 
 @router.post("/campaigns/{item_id}/transition")
 def transition(org_id: int, item_id: int, data: Transition, record: Session = Depends(current_session), session: DBSession = Depends(db)):
-    require_role(session, record.user_id, org_id, EDIT)
-    item = scoped(session, Campaign, org_id, item_id)
-    allowed = {("draft", "in_review"): EDIT, ("in_review", "draft"): MANAGE,
+    require_role(session, record.user_id, org_id, EDIT | REVIEW)
+    item = lock_campaign(session, org_id, item_id)
+    allowed = {("draft", "in_review"): EDIT, ("in_review", "draft"): REVIEW,
+               ("in_review", "approved"): REVIEW, ("approved", "published"): MANAGE,
+               ("approved", "draft"): REVIEW, ("published", "draft"): MANAGE,
                ("in_review", "archived"): MANAGE, ("draft", "archived"): MANAGE}
     roles = allowed.get((item.status, data.status))
     if roles is None:
         raise HTTPException(409, "Transition unavailable")
     require_role(session, record.user_id, org_id, roles)
-    if data.status == "in_review":
+    if data.status in {"in_review", "approved", "published"}:
         from backend.content import latest, output
         from backend.quality import validate_blocks
         findings = validate_blocks(output(latest(session, item_id))["blocks"])
         if any(f["severity"] == "critical" for f in findings):
             raise HTTPException(409, "Resolve critical content quality findings before review")
+    from backend.models import Publication
+    if data.status == "approved":
+        row = latest(session, item_id)
+        session.add(Publication(campaign_id=item_id, version=row.version, title=item.title, blocks=row.blocks))
+    elif data.status == "published":
+        snapshot = session.get(Publication, item_id)
+        if snapshot is None or snapshot.version != latest(session, item_id).version:
+            raise HTTPException(409, "Approval snapshot missing or outdated")
+    elif data.status == "draft":
+        snapshot = session.get(Publication, item_id)
+        if snapshot:
+            session.delete(snapshot)
     item.status = data.status
     save(session)
     return campaign_data(item)

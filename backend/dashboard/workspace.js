@@ -41,7 +41,7 @@ const base = () => `/organizations/${org}`;
 async function organizations() {
   const rows = await api('/organizations');
   $('org').replaceChildren(option('', 'Select organization'));
-  rows.forEach((row) => { const el = option(row.id, row.name); el.dataset.role = row.role; $('org').append(el); });
+  rows.forEach((row) => { const el = option(row.id, row.name); el.dataset.role = row.role; el.dataset.slug = row.slug; $('org').append(el); });
   $('org').value = rows.some((row) => String(row.id) === org) ? org : String(rows[0]?.id || '');
   await selectOrg();
 }
@@ -56,6 +56,7 @@ async function refresh() {
   const select = $('campaign').elements.brand_id; select.replaceChildren();
   const manager = ['owner', 'admin'].includes(role);
   const editor = manager || role === 'author';
+  const reviewer = manager || role === 'reviewer';
   $('brand').hidden = !org || !manager; $('campaign').hidden = !org || !editor;
   if (!org) { item($('brand-list'), 'Create an organization to begin.'); return; }
   const [brands, campaigns] = await Promise.all([api(`${base()}/brands`), api(`${base()}/campaigns`)]);
@@ -88,7 +89,20 @@ async function refresh() {
       });
     }
     if (editor && campaign.status === 'draft') action(row, 'Submit for review', async () => { await api(`${path}/transition`, 'POST', { status: 'in_review' }); await refresh(); });
-    if (manager && campaign.status === 'in_review') action(row, 'Return to draft', async () => { await api(`${path}/transition`, 'POST', { status: 'draft' }); await refresh(); });
+    if (reviewer && campaign.status === 'in_review') action(row, 'Return to draft', async () => { await api(`${path}/transition`, 'POST', { status: 'draft' }); await refresh(); });
+    const transition = (label, status) => action(row, label, async () => {
+      await api(`${path}/transition`, 'POST', { status }); await refresh();
+    });
+    if (reviewer && campaign.status === 'in_review') transition('Approve', 'approved');
+    if (reviewer && campaign.status === 'approved') transition('Revoke approval', 'draft');
+    if (manager && campaign.status === 'approved') transition('Publish', 'published');
+    if (manager && campaign.status === 'published') transition('Unpublish', 'draft');
+    if (campaign.status === 'published') {
+      const link = document.createElement('a');
+      link.href = `/p/${$('org').selectedOptions[0].dataset.slug}/${campaign.slug}`;
+      link.textContent = 'View published page'; link.target = '_blank'; link.rel = 'noopener';
+      row.append(link);
+    }
     if (manager && campaign.status === 'draft') action(row, 'Delete', async () => { if (window.confirm('Delete this draft?')) { await api(path, 'DELETE'); await refresh(); } });
   });
   if (!campaigns.length) item($('campaign-list'), 'No campaigns yet.');

@@ -34,3 +34,6 @@ app.mount("/workspace", StaticFiles(directory=Path(__file__).parent / "dashboard
 
 from backend.content import router as content_router
 app.include_router(content_router)
+
+from backend.public import router as public_router
+app.include_router(public_router)

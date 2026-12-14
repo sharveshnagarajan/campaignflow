@@ -7,7 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session as DBSession
 from backend.auth import current_session, db, require_role
-from backend.catalog import READ, EDIT, scoped, save
+from backend.catalog import READ, EDIT, scoped, save, lock_campaign
 from backend.models import Campaign, ContentRevision, Session
 
 router = APIRouter(prefix="/api/v1/organizations/{org_id}/campaigns/{item_id}/content")
@@ -52,7 +52,7 @@ def read_content(org_id: int, item_id: int, record: Session = Depends(current_se
 @router.put("")
 def write_content(org_id: int, item_id: int, data: DraftContent, record: Session = Depends(current_session), session: DBSession = Depends(db)):
     require_role(session, record.user_id, org_id, EDIT)
-    item = scoped(session, Campaign, org_id, item_id)
+    item = lock_campaign(session, org_id, item_id)
     if item.status != "draft":
         raise HTTPException(409, "Only drafts can be edited")
     previous = latest(session, item_id)

@@ -1,5 +1,8 @@
 """Development API; no authenticated write endpoints are exposed yet."""
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
+from fastapi.exceptions import RequestValidationError
+from fastapi.exception_handlers import request_validation_exception_handler
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 from backend.quality import validate_campaign
 
@@ -22,7 +25,14 @@ def quality(draft: Draft):
     findings = validate_campaign(draft.model_dump())
     return {"valid": not findings, "findings": findings}
 
-from backend.auth import router as auth_router
+@app.exception_handler(RequestValidationError)
+async def validation_error(request, exc):
+    if request.url.path.startswith("/api/v1/auth/"):
+        return JSONResponse({"detail": "Invalid authentication input"}, status_code=422)
+    return await request_validation_exception_handler(request, exc)
+
+
+from backend.auth import check_origin, router as auth_router
 app.include_router(auth_router)
 
 from backend.catalog import router as catalog_router
@@ -62,3 +72,6 @@ async def security_headers(request, call_next):
     if request.url.path.startswith("/workspace"):
         response.headers.setdefault("Content-Security-Policy", "default-src 'self'; img-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'")
     return response
+
+from backend.identity import router as identity_router
+app.include_router(identity_router, dependencies=[Depends(check_origin)])

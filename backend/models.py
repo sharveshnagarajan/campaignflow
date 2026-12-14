@@ -35,6 +35,7 @@ class User(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     email: Mapped[str] = mapped_column(String(254), unique=True)
     password_hash: Mapped[str] = mapped_column(String(512))
+    verified: Mapped[bool] = mapped_column(default=False)
 
 class Membership(Base):
     __tablename__ = "memberships"
@@ -96,3 +97,10 @@ class AuditEvent(Base):
     organization_id: Mapped[int | None]
     action: Mapped[str] = mapped_column(String(80))
     created: Mapped[int]
+
+class IdentityToken(Base):
+    __tablename__ = "identity_tokens"
+    token_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    purpose: Mapped[str] = mapped_column(String(20))
+    expires: Mapped[int]

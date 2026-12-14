@@ -1,5 +1,6 @@
 """Local-development authentication. Public registration is not release-ready."""
 import hashlib
+import os
 import secrets
 import time
 from threading import Lock
@@ -7,7 +8,7 @@ from collections import OrderedDict
 from typing import Literal
 from argon2 import PasswordHasher
 from argon2.exceptions import VerificationError
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field
 from sqlalchemy import select, delete, update
@@ -37,11 +38,25 @@ class OrgInput(BaseModel):
     name: str = Field(min_length=1, max_length=120)
     slug: str = Field(min_length=1, max_length=120, pattern=r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 
-def current_session(credentials: HTTPAuthorizationCredentials | None = Depends(bearer),
+def check_origin(request: Request):
+    if os.getenv("CF_COOKIE_SESSIONS") != "1" or request.method in {"GET", "HEAD", "OPTIONS"}:
+        return
+    origin = os.getenv("CF_ORIGIN", "")
+    if (not origin.startswith("https://") or request.headers.getlist("origin") != [origin]
+            or request.headers.getlist("x-cf-csrf") != ["1"]):
+        raise HTTPException(403, "CSRF check failed")
+
+
+def current_session(request: Request, credentials: HTTPAuthorizationCredentials | None = Depends(bearer),
                     session: DBSession = Depends(db)):
-    record = session.get(Session, digest(credentials.credentials)) if credentials else None
+    cookie_mode = os.environ.get("CF_COOKIE_SESSIONS") == "1"
+    token = request.cookies.get("__Host-cf-session") if cookie_mode else (credentials.credentials if credentials else None)
+    check_origin(request)
+    record = session.get(Session, digest(token)) if token else None
     if not record or record.expires <= int(time.time()):
         raise HTTPException(401, "Authentication required")
+    if os.getenv("CF_REQUIRE_VERIFIED") == "1" and not session.get(User, record.user_id).verified:
+        raise HTTPException(403, "Email verification required")
     return record
 
 def require_role(session, user_id, org_id, roles):
@@ -51,17 +66,23 @@ def require_role(session, user_id, org_id, roles):
     return membership
 
 @router.post("/auth/register", status_code=201)
-def register(data: Credentials, session: DBSession = Depends(db)):
-    session.add(User(email=data.email.strip().lower(), password_hash=hasher.hash(data.password)))
+def register(data: Credentials, request: Request, session: DBSession = Depends(db)):
+    check_origin(request)
+    throttle(request.client.host if request.client else "unknown", data.email.strip().lower())
+    user = User(email=data.email.strip().lower(), password_hash=hasher.hash(data.password))
+    session.add(user)
     try:
         session.commit()
     except IntegrityError:
         session.rollback()
         raise HTTPException(409, "Registration unavailable")
+    from backend.identity import issue
+    issue(session,user,"verify")
     return {"registered": True}
 
 @router.post("/auth/login")
-def login(data: Credentials, request: Request, session: DBSession = Depends(db)):
+def login(data: Credentials, request: Request, response: Response, session: DBSession = Depends(db)):
+    check_origin(request)
     throttle(request.client.host if request.client else "unknown", data.email.strip().lower())
     user = session.scalar(select(User).where(User.email == data.email.strip().lower()))
     try:
@@ -72,18 +93,30 @@ def login(data: Credentials, request: Request, session: DBSession = Depends(db))
         audit(session, None, None, "login_failed")
         session.commit()
         raise HTTPException(401, "Invalid credentials")
+    if os.environ.get("CF_REQUIRE_VERIFIED") == "1" and not user.verified:
+        raise HTTPException(403,"Email verification required")
+    # Serialize session creation with recovery and reject stale password checks.
+    locked = session.execute(update(User).where(
+        User.id == user.id, User.password_hash == user.password_hash
+    ).values(verified=User.verified))
+    if locked.rowcount != 1:
+        raise HTTPException(401, "Invalid credentials")
     token = secrets.token_urlsafe(32)
     audit(session, user.id, None, "login_success")
     session.execute(delete(Session).where(Session.user_id==user.id, Session.expires<=int(time.time())))
     session.add(Session(token_hash=digest(token), user_id=user.id, expires=int(time.time()) + 3600))
     session.commit()
+    if os.environ.get("CF_COOKIE_SESSIONS") == "1":
+        response.set_cookie("__Host-cf-session",token,max_age=3600,secure=True,httponly=True,samesite="strict",path="/")
+        return {"expires_in":3600}
     return {"access_token": token, "token_type": "bearer", "expires_in": 3600}
 
 @router.post("/auth/logout")
-def logout(record: Session = Depends(current_session), session: DBSession = Depends(db)):
+def logout(response: Response, record: Session = Depends(current_session), session: DBSession = Depends(db)):
     audit(session, record.user_id, None, "logout")
     session.delete(record)
     session.commit()
+    response.delete_cookie("__Host-cf-session",path="/",secure=True,httponly=True,samesite="strict")
     return {"logged_out": True}
 
 @router.post("/organizations", status_code=201)
@@ -133,11 +166,12 @@ def audit(session, actor, org, action):
     session.add(AuditEvent(actor_id=actor, organization_id=org, action=action, created=int(time.time())))
 
 @router.post("/auth/revoke-all")
-def revoke_all(record: Session=Depends(current_session), session: DBSession=Depends(db)):
+def revoke_all(response: Response, record: Session=Depends(current_session), session: DBSession=Depends(db)):
     uid=record.user_id
     session.execute(delete(Session).where(Session.user_id==uid))
     audit(session,uid,None,"revoke_all")
     session.commit()
+    response.delete_cookie("__Host-cf-session",path="/",secure=True,httponly=True,samesite="strict")
     return {"revoked":True}
 
 class MemberInput(BaseModel):

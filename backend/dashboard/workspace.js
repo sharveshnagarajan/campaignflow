@@ -13,7 +13,7 @@ const notice = (message) => { $('notice').textContent = message; };
 async function api(path, method = 'GET', data = undefined) {
   const response = await fetch(`/api/v1${path}`, {
     method,
-    headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    headers: { 'Content-Type': 'application/json', 'X-CF-CSRF': '1', ...(token && token !== 'cookie' ? { Authorization: `Bearer ${token}` } : {}) },
     ...(data ? { body: JSON.stringify(data) } : {}),
   });
   if (response.status === 401 && token) reset();
@@ -138,7 +138,7 @@ async function signIn(register) {
   const data = values(form);
   if (register) await api('/auth/register', 'POST', data);
   const result = await api('/auth/login', 'POST', data);
-  token = result.access_token; form.reset();
+  token = result.access_token || 'cookie'; form.reset();
   $('auth').hidden = true; $('workspace').hidden = false; $('logout').hidden = false; $('revoke-all').hidden = false;
   await organizations();
 }
@@ -249,7 +249,7 @@ async function loadLeads() {
   });
 }
 $('export-leads').addEventListener('click', () => run(async () => {
-  const response = await fetch(`/api/v1${base()}/leads.csv`, { headers: { Authorization: `Bearer ${token}` } });
+  const response = await fetch(`/api/v1${base()}/leads.csv`, { headers: { ...(token !== 'cookie' ? { Authorization: `Bearer ${token}` } : {}), 'X-CF-CSRF': '1' } });
   if (!response.ok) throw new Error('Export failed');
   const url = URL.createObjectURL(await response.blob());
   const link = document.createElement('a'); link.href = url; link.download = 'leads.csv'; link.click();
@@ -260,7 +260,7 @@ async function loadMedia() {
   assets = await api(`${base()}/assets`);
   clearImages();
   await Promise.all(assets.map(async (a) => {
-    const response = await fetch(`/api/v1${base()}/assets/${a.id}`, { headers: { Authorization: `Bearer ${token}` } });
+    const response = await fetch(`/api/v1${base()}/assets/${a.id}`, { headers: { ...(token !== 'cookie' ? { Authorization: `Bearer ${token}` } : {}), 'X-CF-CSRF': '1' } });
     if (response.ok) imageUrls.set(a.id, URL.createObjectURL(await response.blob()));
   }));
   $('media-list').replaceChildren();
@@ -277,7 +277,7 @@ async function loadMedia() {
 $('upload-media').addEventListener('click', () => run(async () => {
   const file = $('media-file').files[0];
   if (!file) throw new Error('Choose an image');
-  const response = await fetch(`/api/v1${base()}/assets?name=${encodeURIComponent(file.name)}`, { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: file });
+  const response = await fetch(`/api/v1${base()}/assets?name=${encodeURIComponent(file.name)}`, { method: 'POST', headers: { ...(token !== 'cookie' ? { Authorization: `Bearer ${token}` } : {}), 'X-CF-CSRF': '1' }, body: file });
   if (!response.ok) throw new Error('Image upload rejected');
   $('media-file').value = ''; await loadMedia();
 }));

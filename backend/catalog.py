@@ -156,6 +156,8 @@ def transition(org_id: int, item_id: int, data: Transition, record: Session = De
         snapshot = session.get(Publication, item_id)
         if snapshot:
             session.delete(snapshot)
+    from backend.auth import audit
+    audit(session, record.user_id, org_id, f"campaign_{item_id}_{data.status}")
     item.status = data.status
     save(session)
     return campaign_data(item)

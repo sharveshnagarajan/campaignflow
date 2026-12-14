@@ -25,6 +25,9 @@ class PublicationTests(test_auth.AuthTests):
         self.assertEqual(self.client.get(public).status_code,404)
         self.assertEqual(transition(b,"published"),403)
         self.assertEqual(transition(a,"published"),200)
+        events = self.client.get(base + "/audit", headers=a).json()
+        approvals = [event for event in events if event["action"].endswith("_approved")]
+        self.assertEqual([event["actor_id"] for event in approvals], [2])
         response=self.client.get(public)
         self.assertEqual(response.status_code,200)
         self.assertIn("&lt;script&gt;",response.text)

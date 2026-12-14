@@ -40,7 +40,9 @@ class RetentionTests(test_auth.AuthTests):
             for org, days in ((1, 29), (1, 3651), (3, 30)):
                 with self.assertRaises(ValueError):
                     run(db, org, days, True)
-            self.assertEqual(run(db, 1, 30), 1)
+            with self.assertRaises(ValueError):
+                run(db, 1, 30, True, "2")
+            self.assertEqual(run(db, 1, 30, expected_slug="1"), 1)
             self.assertEqual(run(db, 1, 30, True), 1)
             self.assertEqual(run(db, 1, 30, True), 0)
             self.assertEqual(run(db, 2, 30), 1)

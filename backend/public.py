@@ -12,20 +12,30 @@ from backend.content import Block
 
 router = APIRouter()
 
+def locked_publication(session, organization, slug):
+    """Resolve IDs only, then read lifecycle state and content under the write lock."""
+    from backend.catalog import lock_campaign
+    ids = session.execute(select(Campaign.organization_id, Campaign.id).join(Organization).where(
+        Organization.slug == organization, Campaign.slug == slug, Campaign.status == "published"
+    )).one_or_none()
+    if ids is None:
+        raise HTTPException(404, "Page not found")
+    campaign = lock_campaign(session, *ids)
+    snapshot = session.get(Publication, campaign.id)
+    if campaign.status != "published" or campaign.slug != slug or snapshot is None:
+        raise HTTPException(404, "Page not found")
+    return campaign, snapshot
+
+
 @router.get("/p/{organization}/{slug}", response_class=HTMLResponse)
 def page(organization: str, slug: str, session: Session = Depends(db)):
-    snapshot = session.scalar(select(Publication).join(Campaign, Campaign.id == Publication.campaign_id).join(Organization, Organization.id == Campaign.organization_id).where(Organization.slug == organization, Campaign.slug == slug, Campaign.status == "published"))
-    if snapshot is None:
-        raise HTTPException(404, "Page not found")
     from backend.analytics import increment
-    from backend.catalog import lock_campaign
-    campaign = session.get(Campaign, snapshot.campaign_id)
-    campaign = lock_campaign(session, campaign.organization_id, campaign.id)
-    if campaign.status != "published": raise HTTPException(404, "Page not found")
+    campaign, snapshot = locked_publication(session, organization, slug)
+    title, blocks = snapshot.title, snapshot.blocks
     increment(session, campaign, "views")
     session.commit()
     parts = []
-    for raw in json.loads(snapshot.blocks):
+    for raw in json.loads(blocks):
         block = Block.model_validate(raw)
         text = escape(block.text)
         if block.type == "cta":
@@ -40,24 +50,16 @@ def page(organization: str, slug: str, session: Session = Depends(db)):
     parts.append('<form method="post" action="'
                  f'/p/{escape(organization, quote=True)}/{escape(slug, quote=True)}/report">'
                  '<button>Report this campaign to the workspace owner</button></form>')
-    return HTMLResponse('<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/workspace/public.css"><title>'+escape(snapshot.title)+'</title><main>'+''.join(parts)+'</main></html>', headers={"Content-Security-Policy":"default-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; style-src 'self'; img-src 'self'", "X-Content-Type-Options":"nosniff","Cache-Control":"no-store","Referrer-Policy":"no-referrer"})
+    return HTMLResponse('<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/workspace/public.css"><title>'+escape(title)+'</title><main>'+''.join(parts)+'</main></html>', headers={"Content-Security-Policy":"default-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; style-src 'self'; img-src 'self'", "X-Content-Type-Options":"nosniff","Cache-Control":"no-store","Referrer-Policy":"no-referrer"})
 
 
 @router.post("/p/{organization}/{slug}/report", response_class=HTMLResponse)
 def report(organization: str, slug: str, session: Session = Depends(db)):
     """Record at most one owner-visible flag per campaign per day, without visitor data."""
     from backend.auth import audit
-    from backend.catalog import lock_campaign
     from backend.models import AuditEvent
-
-    org_id = session.scalar(select(Organization.id).where(Organization.slug == organization))
-    cid = session.scalar(select(Campaign.id).where(
-        Campaign.organization_id == org_id, Campaign.slug == slug, Campaign.status == "published"))
-    if cid is None:
-        raise HTTPException(404, "Page not found")
-    campaign = lock_campaign(session, org_id, cid)
-    if campaign.status != "published" or not session.get(Publication, cid):
-        raise HTTPException(404, "Page not found")
+    campaign, _ = locked_publication(session, organization, slug)
+    cid, org_id = campaign.id, campaign.organization_id
     action = f"campaign_reported_{cid}"
     recent = session.scalar(select(AuditEvent.id).where(
         AuditEvent.organization_id == org_id, AuditEvent.action == action,

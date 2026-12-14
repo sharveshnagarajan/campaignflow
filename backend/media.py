@@ -52,7 +52,7 @@ async def upload(org_id:int,request:Request,name:str="Image",record:Session=Depe
 @router.get(prefix)
 def listing(org_id:int,record:Session=Depends(current_session),session:DBSession=Depends(db)):
     require_role(session,record.user_id,org_id,READ)
-    return [{"id":r.id,"name":r.name} for r in session.scalars(select(Asset).where(Asset.organization_id==org_id).order_by(Asset.id))]
+    return [{"id":r.id,"name":r.name} for r in session.execute(select(Asset.id, Asset.name).where(Asset.organization_id==org_id).order_by(Asset.id))]
 
 @router.get(prefix+"/{asset_id}")
 def private_image(org_id:int,asset_id:int,record:Session=Depends(current_session),session:DBSession=Depends(db)):

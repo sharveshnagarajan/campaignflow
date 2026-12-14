@@ -36,3 +36,9 @@ With the repository virtual environment activated, run this in a subshell so the
   python -m backend.integration sqlite
 )
 ```
+
+### Isolated follow-up validation
+
+For scheduled retention, pass --expected-slug with the fictional organization's slug in addition to --organization and --days. A mismatch stops processing. Verify a backup and run the same command without --apply before enabling an operator schedule.
+
+Run python -m backend.postgres_tests with DATABASE_URL pointing to a disposable local cf_test database using postgresql+psycopg. Use localhost or a private Unix socket, with database creation privileges only on the disposable cluster. This runner creates a new database per scenario and drops only its own random database names. Keep mail, verification and cookie switches unset for the suite. The separate backend.integration exercise needs CF_TEST_MAIL=1 and CF_REQUIRE_VERIFIED=1.

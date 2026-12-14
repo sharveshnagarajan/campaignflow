@@ -2,13 +2,13 @@ from fastapi import APIRouter, Depends
 from sqlalchemy import select
 from sqlalchemy.orm import Session as DBSession
 from backend.auth import db, current_session, require_role
-from backend.catalog import MANAGE, lock_campaign
+from backend.catalog import MANAGE
 from backend.models import Campaign, CampaignMetric, Session
 
 router=APIRouter()
 
 def increment(session, campaign, field):
-    lock_campaign(session,campaign.organization_id,campaign.id)
+    """The caller must hold the campaign write lock until commit."""
     row=session.get(CampaignMetric,campaign.id)
     if row is None:
         row=CampaignMetric(campaign_id=campaign.id,views=0,enquiries=0)

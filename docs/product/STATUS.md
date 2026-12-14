@@ -51,3 +51,7 @@ Based on the existing v1.0.0 tag. All six Mac ZIP entries matched the original c
 ## PostgreSQL follow-up
 
 PostgreSQL 17.12 ran on a private Unix socket without TCP. The new runner creates and migrates a database per direct API case, checks the actual connection and revision, and exercises rollback. One SQLite-only quota fixture failed initially. After binding binary data, all 25 PostgreSQL checks and all six SQLite media executions passed. A database-template copy restored 56 revisions, two assets, two leads and one membership. Portable dump validation remains in CI. No added expense. Broader scope remains 88.5% because these checks strengthen existing items.
+
+## Publication and privacy follow-up
+
+All 63 SQLite and 25 PostgreSQL executions passed after locking publication reads, moving enquiry database operations off the event loop, selecting only media metadata for lists, recording transition actors, and adding optional slug matching for retention. No automatic purge enabled on a real database. Scope 88.5%, ₹0.

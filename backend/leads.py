@@ -9,8 +9,8 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from sqlalchemy import select, func
 from sqlalchemy.orm import Session as DBSession
 from backend.auth import db, current_session, require_role
-from backend.catalog import MANAGE, lock_campaign, save
-from backend.models import Campaign, Organization, Publication, Lead, Session
+from backend.catalog import MANAGE, save
+from backend.models import Campaign, Lead, Session
 import json
 
 router = APIRouter()
@@ -38,12 +38,14 @@ async def submit(organization: str, slug: str, request: Request, session: DBSess
         data=Enquiry.model_validate({k:v[0] for k,v in fields.items()})
     except (ValueError,ValidationError):
         raise HTTPException(422,"Invalid enquiry")
-    item=session.scalar(select(Campaign).join(Organization).where(Organization.slug==organization,Campaign.slug==slug))
-    if item is None:
-        raise HTTPException(404,"Page not found")
-    item=lock_campaign(session,item.organization_id,item.id)
-    snapshot=session.get(Publication,item.id)
-    if item.status!="published" or snapshot is None or not any(b["type"]=="enquiry" for b in json.loads(snapshot.blocks)):
+    from starlette.concurrency import run_in_threadpool
+    return await run_in_threadpool(store_enquiry, session, organization, slug, data)
+
+
+def store_enquiry(session, organization, slug, data):
+    from backend.public import locked_publication
+    item, snapshot = locked_publication(session, organization, slug)
+    if not any(b["type"]=="enquiry" for b in json.loads(snapshot.blocks)):
         raise HTTPException(404,"Page not found")
     if not data.website:
         count=session.scalar(select(func.count()).select_from(Lead).where(Lead.campaign_id==item.id,Lead.created>=int(time.time())-60))

@@ -92,6 +92,15 @@ try {
  assert.match(await js("document.querySelector('#campaign-list').textContent"),/Winter/);
  await click('#campaign-list button','Page builder');
  await click('#add-block','Add block');
+ await js("document.querySelector('#suggest').closest('details').open=true;document.querySelector('#blocks textarea').value='Original copy';document.querySelector('#blocks textarea').dispatchEvent(new Event('input'))");
+ await click('#suggest','Request suggestion');
+ assert.equal(await js("document.querySelector('#blocks textarea').value"),'Original copy');
+ assert.equal(await js("document.querySelector('#suggestion').textContent"),'Fictional suggestion for review');
+ await js("document.querySelector('#use-copy').click()");
+ await wait(()=>js("document.querySelector('#notice').textContent.startsWith('Draft updated')"));
+ assert.equal(await js("document.querySelector('#blocks textarea').value"),'Fictional suggestion for review');
+ await js("document.querySelector('#suggest').closest('details').open=false");
+ console.log('PASS: mock suggestion reviewed and accepted without saving');
  await js("document.querySelector('#blocks textarea').value='Safe <img src=x onerror=alert(1)>';document.querySelector('#blocks textarea').dispatchEvent(new Event('input'))");
  assert.equal(await js("document.querySelector('#preview img')===null"),true);
  await click('#save-content','Save content');

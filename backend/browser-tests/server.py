@@ -18,6 +18,13 @@ class MailPipe(deque):
 
 
 if __name__ == "__main__":
+    from backend.assistance import provider
+
+    class FictionalProvider:
+        def suggest(self, brief):
+            return {"suggestion": "Fictional suggestion for review"}
+
+    app.dependency_overrides[provider] = FictionalProvider
     identity.outbox = MailPipe()
     app.mount("/demo/eds", StaticFiles(directory="demo/eds", html=True))
     app.mount("/blocks", StaticFiles(directory="blocks"))

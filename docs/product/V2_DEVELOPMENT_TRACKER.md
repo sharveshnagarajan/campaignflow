@@ -61,3 +61,9 @@ Phase 7 commit 81f01b3 passed Build 49353124415, Local release 49353124498 and C
 ### Phase 8 checkpoint
 
 Added fictional seed and demo, ER and service diagrams, security, privacy, moderation, API, user, recovery and operations guidance, release notes, walkthrough and transparent portfolio wording. Demo self-check exercised 19 requests for published pages and three enquiries. Next run CI and create release/v2.0.0-local with consistent candidate identifiers and the final evidence report.
+
+Phase 8 commit 4170110 passed Build 49353966305, Local release 49353966207 and Deployment validation 49353966281.
+
+### Candidate review
+
+Revoked approval now invalidates queued bindings, including reapproval of the same revision. Added browser checks for explicit acceptance of a deterministic suggestion without saving. Timed four-client run with CF_BENCH_SECONDS=45 on loopback recorded 38,026 authenticated reads, zero errors, 844.9/s, 4.54/7.06/10.33 ms median/p95/p99, 53.47 child CPU seconds and 162906112 native peak bytes including setup. Measured 102 SQL statements for a 100-brand page including membership. Outer join cut that to two with the same SQLite fixture and 30 measured fresh-session calls after warmup. Handler median was 4.658 ms before and 0.208 ms after. Added an API query budget test. Next verify CI, branch the local candidate and record exact release evidence.

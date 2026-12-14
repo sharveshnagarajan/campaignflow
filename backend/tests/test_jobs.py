@@ -65,6 +65,17 @@ class Jobs(unittest.TestCase):
         self.assertIn("schedule_failed", [i["event"] for i in items])
         self.assertEqual(self.client.get(self.public).status_code, 404)
 
+    def test_reapproval_does_not_revive_plan(self):
+        self.campaign(False)
+        due = int(time.time()) + 120
+        self.plan("publish", due, campaign_id=1)
+        for state in ("draft", "in_review", "approved"):
+            self.assertTrue(self.client.post(self.path + "/transition", headers=self.owner,
+                                            json={"status": state}).is_success)
+        tick(self.engine, due)
+        self.assertEqual(self.client.get(self.public).status_code, 404)
+        self.assertEqual(self.client.get(self.root + "/jobs", headers=self.owner).json()[0]["state"], "failed")
+
     def test_retention_retry_and_inbox(self):
         self.campaign()
         self.enquire()

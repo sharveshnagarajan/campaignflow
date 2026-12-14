@@ -57,7 +57,11 @@ def campaign_data(item):
 @router.get("/brands")
 def list_brands(org_id: int, offset: int = 0, record: Session = Depends(current_session), session: DBSession = Depends(db)):
     require_role(session, record.user_id, org_id, READ)
-    return [brand_data(x, session) for x in session.scalars(select(Brand).where(Brand.organization_id == org_id).order_by(Brand.id).offset(max(0, offset)).limit(100))]
+    rows = session.execute(select(Brand.id, Brand.name, BrandLogo.asset_id)
+                           .outerjoin(BrandLogo, BrandLogo.brand_id == Brand.id)
+                           .where(Brand.organization_id == org_id)
+                           .order_by(Brand.id).offset(max(0, offset)).limit(100))
+    return [{"id": brand_id, "name": name, "logo_id": asset} for brand_id, name, asset in rows]
 
 @router.post("/brands", status_code=201)
 def create_brand(org_id: int, data: BrandInput, record: Session = Depends(current_session), session: DBSession = Depends(db)):
@@ -169,6 +173,10 @@ def apply_transition(org_id, item_id, data, uid, session):
     elif data.status == "draft":
         snapshot = session.get(Publication, item_id)
         if snapshot:
+            # A new approval of unchanged copy must not revive an older schedule.
+            from backend.models import Job
+            session.execute(update(Job).where(Job.campaign_id == item_id,
+                            Job.state == "queued").values(revision=None))
             session.delete(snapshot)
     item.status = data.status
     from backend.notices import notify

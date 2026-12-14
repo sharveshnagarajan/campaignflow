@@ -37,3 +37,18 @@ class CatalogTests(test_auth.AuthTests):
         self.assertEqual(self.client.post(c+"/transition",headers=a,json={"status":"draft"}).status_code,200)
         self.assertEqual(self.client.delete(c,headers=a).status_code,204)
         self.assertEqual(self.client.delete(p+f"/brands/{brand}",headers=a).status_code,204)
+
+    def test_brand_page_query_budget(self):
+        from sqlalchemy import event
+        from backend.models import Brand
+        headers = self.account("brands@example.test")
+        org = self.client.post("/api/v1/organizations", headers=headers,
+                               json={"name": "Catalog", "slug": "catalog"}).json()["id"]
+        with Session(self.engine) as db, db.begin():
+            db.add_all(Brand(name=str(i), organization_id=org) for i in range(100))
+        queries = []
+        event.listen(self.engine, "before_cursor_execute", lambda *args: queries.append(1))
+        rows = self.client.get(f"/api/v1/organizations/{org}/brands", headers=headers).json()
+        self.assertEqual(len(rows), 100)
+        self.assertTrue(all(r["logo_id"] is None for r in rows))
+        self.assertLessEqual(len(queries), 4)

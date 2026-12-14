@@ -47,9 +47,15 @@ def main():
                                                      "slug": f"sale{i}"}).raise_for_status()
                 paths.append(base)
 
+            seconds = int(os.getenv("CF_BENCH_SECONDS", "0"))
+            if not 0 <= seconds <= 300:
+                raise ValueError("Benchmark duration must be between zero and 300 seconds")
+
             def user(n):
                 results = []
-                for k in range(150):
+                deadline = time.monotonic() + seconds
+                while len(results) < 150 or time.monotonic() < deadline:
+                    k = len(results)
                     start = time.perf_counter()
                     response = clients[n].get(paths[n] + ("brands" if k % 3 == 0 else "campaigns"))
                     results.append(((time.perf_counter() - start) * 1000, response.status_code))
@@ -61,8 +67,10 @@ def main():
                 elapsed = time.perf_counter() - start
             errors = sum(code != 200 for _, code in rows)
             times = sorted(t for t, _ in rows)
-            print(f"n={len(rows)} errors={errors} throughput={len(rows)/elapsed:.1f}/s "
-                  f"median={median(times):.2f}ms p95={times[569]:.2f}ms p99={times[593]:.2f}ms")
+            from math import ceil
+            p95, p99 = (times[ceil(len(times) * q) - 1] for q in (.95, .99))
+            print(f"duration={elapsed:.2f}s n={len(rows)} errors={errors} throughput={len(rows)/elapsed:.1f}/s "
+                  f"median={median(times):.2f}ms p95={p95:.2f}ms p99={p99:.2f}ms")
             for c in clients:
                 c.close()
             if errors:

@@ -23,3 +23,7 @@ deploy/certs/
 *.key
 *.pem
 *.db
+
+# Local environments may be symlinks in isolated worktrees
+.venv
+node_modules

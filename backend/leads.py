@@ -3,6 +3,7 @@ import io
 import time
 from urllib.parse import parse_qs
 from typing import Literal
+from backend.limits import guard
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import HTMLResponse, Response
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
@@ -38,6 +39,7 @@ async def submit(organization: str, slug: str, request: Request, session: DBSess
         data=Enquiry.model_validate({k:v[0] for k,v in fields.items()})
     except (ValueError,ValidationError):
         raise HTTPException(422,"Invalid enquiry")
+    guard(request, session, organization + "/" + slug, "enquiry")
     item=session.scalar(select(Campaign).join(Organization).where(Organization.slug==organization,Campaign.slug==slug))
     if item is None:
         raise HTTPException(404,"Page not found")
@@ -49,7 +51,13 @@ async def submit(organization: str, slug: str, request: Request, session: DBSess
         count=session.scalar(select(func.count()).select_from(Lead).where(Lead.campaign_id==item.id,Lead.created>=int(time.time())-60))
         if count>=10:
             raise HTTPException(429,"Please try again later")
-        session.add(Lead(campaign_id=item.id,name=data.name,email=data.email,message=data.message,status="new",created=int(time.time())))
+        from backend.models import Consent
+        lead = Lead(campaign_id=item.id, name=data.name, email=data.email, message=data.message,
+                    status="new", created=int(time.time()))
+        session.add(lead)
+        session.flush()
+        session.add(Consent(lead_id=lead.id, accepted=lead.created, policy="enquiry-v1",
+                            purpose="Respond to this enquiry"))
         from backend.analytics import increment
         increment(session,item,"enquiries")
         save(session)

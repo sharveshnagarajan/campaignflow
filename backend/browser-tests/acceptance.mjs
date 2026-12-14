@@ -18,7 +18,7 @@ try {
  const codes=[];
  const {createInterface}=await import('node:readline');
  createInterface({input:server.stdio[3]}).on('line',code=>codes.push(code));
- await wait(async()=> (await fetch('http://127.0.0.1:8765/api/v1/health')).ok);
+ await wait(async()=> (await fetch('http://127.0.0.1:18765/api/v1/health')).ok);
  launch(process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',['--headless','--disable-gpu','--no-first-run','--remote-debugging-port=0','--user-data-dir='+dir+'/chrome','about:blank']);
  const port=await wait(async()=> (await readFile(dir+'/chrome/DevToolsActivePort','utf8')).split('\n')[0]);
  const pages=await (await fetch('http://127.0.0.1:'+port+'/json/list')).json();
@@ -40,7 +40,7 @@ try {
  const ready=()=>wait(()=>js("document.querySelector('#notice')?.textContent==='Ready'"));
  async function fill(form,data,button,expected){await js(`(()=>{const f=document.querySelector(${JSON.stringify(form)});for(const [k,v] of Object.entries(${JSON.stringify(data)}))f.elements[k].value=v;f.querySelector(${JSON.stringify(button||'button')}).click()})()`);if(expected) await wait(()=>js("document.querySelector('#notice').textContent.startsWith("+JSON.stringify(expected)+")")); else await ready();}
  async function click(selector,label){await js(`[...document.querySelectorAll(${JSON.stringify(selector)})].find(b=>b.textContent===${JSON.stringify(label)}).click()`);await ready();}
- await send('Page.enable');await send('Page.navigate',{url:'http://127.0.0.1:8765/workspace/'});
+ await send('Page.enable');await send('Page.navigate',{url:'http://127.0.0.1:18765/workspace/'});
  await wait(()=>js("!!document.querySelector('#register') && document.readyState==='complete'"));
  const account={email:'alpha@example.test',password:'fictional-password-123'};
  async function register(data) {
@@ -103,7 +103,7 @@ try {
  await click('#campaign-list button','Return to draft');
  await click('#campaign-list button','Submit for review');
  await click('#campaign-list button','Approve');
- assert.equal((await fetch('http://127.0.0.1:8765/p/alpha/winter')).status,404);
+ assert.equal((await fetch('http://127.0.0.1:18765/p/alpha/winter')).status,404);
  await click('#campaign-list button','Publish');
  await capture('workspace');
  await send('Browser.setDownloadBehavior',{behavior:'allow',downloadPath:dir});
@@ -121,7 +121,7 @@ try {
  })()`);
  assert.match(decorated[0],/Safe <img/);
  assert.deepEqual(decorated.slice(1),['noopener noreferrer','region',0]);
- const publicUrl='http://127.0.0.1:8765/p/alpha/winter';
+ const publicUrl='http://127.0.0.1:18765/p/alpha/winter';
  const published=await fetch(publicUrl);
  assert.equal(published.status,200);
  assert.match(await published.text(),/&lt;img/);
@@ -166,7 +166,7 @@ try {
  assert.equal(await js("document.querySelector('#recover input').value"),'');
  await fill('#login',account);
  await click('#logout','Sign out');
- await send('Page.navigate',{url:'http://127.0.0.1:8765/demo/eds/'});
+ await send('Page.navigate',{url:'http://127.0.0.1:18765/demo/eds/'});
  await wait(()=>js("document.documentElement.dataset.previewReady==='true'"));
  assert.equal(await js("document.querySelector('.campaign-banner').getAttribute('aria-label')"),'Summer collection');
  assert.equal(await js("document.querySelector('.campaign-action a').rel"),'noopener noreferrer');

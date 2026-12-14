@@ -38,7 +38,7 @@ def lock_campaign(session, org_id, item_id):
     result = session.execute(update(Campaign).where(Campaign.organization_id == org_id, Campaign.id == item_id).values(status=Campaign.status))
     if result.rowcount != 1:
         raise HTTPException(404, "Resource not found")
-    return scoped(session, Campaign, org_id, item_id)
+    return session.get(Campaign, item_id, populate_existing=True)
 
 def save(session):
     try:

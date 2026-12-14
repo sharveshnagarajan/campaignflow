@@ -104,3 +104,37 @@ class IdentityToken(Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     purpose: Mapped[str] = mapped_column(String(20))
     expires: Mapped[int]
+
+
+class Quota(Base):
+    __tablename__ = "quotas"
+    key: Mapped[str] = mapped_column(String(64), primary_key=True)
+    expires: Mapped[int] = mapped_column(index=True)
+    hits: Mapped[int]
+
+
+class Consent(Base):
+    __tablename__ = "consents"
+    lead_id: Mapped[int] = mapped_column(ForeignKey("leads.id", ondelete="CASCADE"), primary_key=True)
+    accepted: Mapped[int]
+    policy: Mapped[str] = mapped_column(String(32))
+    purpose: Mapped[str] = mapped_column(String(120))
+
+
+class Report(Base):
+    __tablename__ = "reports"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    campaign_id: Mapped[int] = mapped_column(ForeignKey("campaigns.id", ondelete="RESTRICT"), index=True)
+    category: Mapped[str] = mapped_column(String(32))
+    status: Mapped[str] = mapped_column(String(24), default="open")
+    created: Mapped[int]
+
+
+class Decision(Base):
+    __tablename__ = "decisions"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    report_id: Mapped[int] = mapped_column(ForeignKey("reports.id"), index=True)
+    actor: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    action: Mapped[str] = mapped_column(String(24))
+    note: Mapped[str] = mapped_column(String(500))
+    created: Mapped[int]

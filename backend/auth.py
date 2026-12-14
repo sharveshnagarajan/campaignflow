@@ -8,6 +8,7 @@ from collections import OrderedDict
 from typing import Literal
 from argon2 import PasswordHasher
 from argon2.exceptions import VerificationError
+from backend.limits import guard
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field
@@ -68,7 +69,7 @@ def require_role(session, user_id, org_id, roles):
 @router.post("/auth/register", status_code=201)
 def register(data: Credentials, request: Request, session: DBSession = Depends(db)):
     check_origin(request)
-    throttle(request.client.host if request.client else "unknown", data.email.strip().lower())
+    guard(request, session, data.email.strip().lower())
     user = User(email=data.email.strip().lower(), password_hash=hasher.hash(data.password))
     session.add(user)
     try:
@@ -85,7 +86,7 @@ def register(data: Credentials, request: Request, session: DBSession = Depends(d
 @router.post("/auth/login")
 def login(data: Credentials, request: Request, response: Response, session: DBSession = Depends(db)):
     check_origin(request)
-    throttle(request.client.host if request.client else "unknown", data.email.strip().lower())
+    guard(request, session, data.email.strip().lower())
     user = session.scalar(select(User).where(User.email == data.email.strip().lower()))
     try:
         valid = hasher.verify(user.password_hash if user else dummy_hash, data.password)

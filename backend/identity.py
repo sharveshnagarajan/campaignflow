@@ -3,6 +3,7 @@ import os
 import secrets
 import time
 from collections import deque
+from backend.limits import guard
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, select, update
@@ -36,7 +37,7 @@ class ResetInput(TokenInput):
 @router.post("/recovery/request")
 def request_token(data:EmailInput,request:Request,session:DBSession=Depends(db)):
     email=data.email.strip().lower()
-    throttle(request.client.host if request.client else "unknown",email)
+    guard(request, session, email, "mail")
     user=session.scalar(select(User).where(User.email==email))
     purpose="verify" if "/verification/" in request.url.path else "reset"
     if user and (purpose=="reset" or not user.verified):
@@ -55,7 +56,8 @@ def consume(session,token,purpose):
     return session.get(User,uid)
 
 @router.post("/verification/confirm")
-def verify(data:TokenInput,session:DBSession=Depends(db)):
+def verify(data:TokenInput,request:Request,session:DBSession=Depends(db)):
+    guard(request, session, digest(data.token), "confirm")
     user=consume(session,data.token,"verify")
     user.verified=True
     audit(session,user.id,None,"email_verified")
@@ -63,7 +65,8 @@ def verify(data:TokenInput,session:DBSession=Depends(db)):
     return {"verified":True}
 
 @router.post("/recovery/confirm")
-def reset(data:ResetInput,session:DBSession=Depends(db)):
+def reset(data:ResetInput,request:Request,session:DBSession=Depends(db)):
+    guard(request, session, digest(data.token), "confirm")
     user=consume(session,data.token,"reset")
     user.password_hash=hasher.hash(data.password)
     session.execute(delete(Session).where(Session.user_id==user.id))

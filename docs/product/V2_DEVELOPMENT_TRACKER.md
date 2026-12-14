@@ -1,0 +1,21 @@
+# CampaignFlow v2 development tracker
+
+Base v1.0.0 at 968b3595ff43433e08008b7a3072e15b008acfa4. Tag, default release/v1-local, public repository and successful Actions runs 49280263408, 49280263232 and 49280263303 verified. Original dirty files and stash a8275795 preserved. Demo on 8001 excluded. Use development/v2.0.0 and disposable databases only. No deployment or paid resources.
+
+| Phase | Acceptance gate | State |
+|---|---|---|
+| 1 Security | Shared atomic limits, consent, independent moderation, isolation and scans | Started |
+| 2 Automation | Durable scheduling, retention, notifications and local delivery | Pending |
+| 3 Assistance | Optional local model, bounded validated review, mock and separate real evidence | Pending |
+| 4 Operations | HTTPS, monitoring, recovery and measured workloads | Pending |
+| 5 Workspace | Responsive design, accessible controls, charts and Chrome captures | Pending |
+| 6 EDS | Export, local decorators and author guidance | Pending |
+| 7 Tests | Regression, clean install, upgrade and CI | Pending |
+| 8 Documentation | Guides, evidence and fictional demo | Pending |
+| 9 Release | Candidate branch, report, preservation and exact CI | Pending |
+
+Original score 11.5/13. V2 uses nine equally weighted phase gates with 1 for completed, 0.5 for implemented and verified in part, 0 otherwise. No credit for planning. Current next action is to verify cross-process quotas and privacy controls.
+
+### Phase 1 checkpoint
+
+Migration 0010 adds bounded database quotas, cascading consent receipts, reports and moderator decisions. PostgreSQL uses a transaction advisory lock and SQLite uses an immediate transaction. This avoids a mandatory Valkey service at local scale. Operator-provided verified moderator IDs cannot review their own organizations. Owner-assisted withdrawal and erasure require external requester identity checks. SQLite upgrade and downgrade passed. Three Python processes accepted seven and rejected eleven attempts. 62 backend executions passed. Lightweight secret patterns passed. pip-audit found no known pinned Python issues. npm reported six moderate development findings in the ESLint chain. Real model inventory empty. Next verify CI and implement durable jobs and notification delivery.

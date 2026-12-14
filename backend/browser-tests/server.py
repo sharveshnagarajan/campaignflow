@@ -21,4 +21,4 @@ if __name__ == "__main__":
     identity.outbox = MailPipe()
     app.mount("/demo/eds", StaticFiles(directory="demo/eds", html=True))
     app.mount("/blocks", StaticFiles(directory="blocks"))
-    uvicorn.run(app, host="127.0.0.1", port=8765, access_log=False)
+    uvicorn.run(app, host="127.0.0.1", port=18765, proxy_headers=False, access_log=False)

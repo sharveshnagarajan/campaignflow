@@ -2,7 +2,7 @@
 import json
 import time
 from html import escape
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import Request, APIRouter, Depends, HTTPException
 from fastapi.responses import HTMLResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -39,16 +39,25 @@ def page(organization: str, slug: str, session: Session = Depends(db)):
             parts.append(f"<{tag}>{text}</{tag}>")
     parts.append('<form method="post" action="'
                  f'/p/{escape(organization, quote=True)}/{escape(slug, quote=True)}/report">'
-                 '<button>Report this campaign to the workspace owner</button></form>')
+                 '<label>Report category<select name="category"><option>spam</option><option>misleading</option><option>privacy</option><option>other</option></select></label><button>Report this campaign to the workspace owner</button></form>')
     return HTMLResponse('<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/workspace/public.css"><title>'+escape(snapshot.title)+'</title><main>'+''.join(parts)+'</main></html>', headers={"Content-Security-Policy":"default-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; style-src 'self'; img-src 'self'", "X-Content-Type-Options":"nosniff","Cache-Control":"no-store","Referrer-Policy":"no-referrer"})
 
 
 @router.post("/p/{organization}/{slug}/report", response_class=HTMLResponse)
-def report(organization: str, slug: str, session: Session = Depends(db)):
+async def report(organization: str, slug: str, request: Request, session: Session = Depends(db)):
     """Record at most one owner-visible flag per campaign per day, without visitor data."""
     from backend.auth import audit
     from backend.catalog import lock_campaign
-    from backend.models import AuditEvent
+    from backend.models import AuditEvent, Report
+    from urllib.parse import parse_qs
+    body = bytearray()
+    async for chunk in request.stream():
+        if len(body) + len(chunk) > 128:
+            raise HTTPException(413, "Report too large")
+        body.extend(chunk)
+    category = parse_qs(body.decode("ascii", errors="replace")).get("category", ["other"])[0]
+    if category not in {"spam", "misleading", "privacy", "other"}:
+        raise HTTPException(422, "Unknown category")
 
     org_id = session.scalar(select(Organization.id).where(Organization.slug == organization))
     cid = session.scalar(select(Campaign.id).where(
@@ -63,6 +72,7 @@ def report(organization: str, slug: str, session: Session = Depends(db)):
         AuditEvent.organization_id == org_id, AuditEvent.action == action,
         AuditEvent.created > int(time.time()) - 86400).limit(1))
     if recent is None:
+        session.add(Report(campaign_id=cid, category=category, created=int(time.time())))
         audit(session, None, org_id, action)
         session.commit()
     return HTMLResponse('<!doctype html><html lang="en"><title>Report received</title>'

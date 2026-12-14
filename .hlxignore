@@ -11,3 +11,5 @@ backend/**
 docs/**
 
 deploy/**
+
+tools/**

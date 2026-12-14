@@ -78,3 +78,5 @@ async def security_headers(request, call_next):
 
 from backend.identity import router as identity_router
 app.include_router(identity_router, dependencies=[Depends(check_origin)])
+from backend.governance import router as governance_router
+app.include_router(governance_router)

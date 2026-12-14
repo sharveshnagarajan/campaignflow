@@ -1,0 +1,23 @@
+"""Development API; no authenticated write endpoints are exposed yet."""
+from fastapi import FastAPI
+from pydantic import BaseModel, ConfigDict, Field
+from backend.quality import validate_campaign
+
+app = FastAPI(title="CampaignFlow API", version="0.1.0")
+
+class Draft(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    title: str = Field(default="", max_length=200)
+    description: str = Field(default="", max_length=500)
+    brand: str = Field(default="", max_length=120)
+    headline: str = Field(default="", max_length=200)
+    cta_url: str = Field(default="", max_length=2048)
+
+@app.get("/api/v1/health")
+def health():
+    return {"status": "ok"}
+
+@app.post("/api/v1/quality")
+def quality(draft: Draft):
+    findings = validate_campaign(draft.model_dump())
+    return {"valid": not findings, "findings": findings}

@@ -61,6 +61,12 @@ async function refresh() {
   brands.forEach((brand) => {
     select.append(option(brand.id, brand.name));
     const row = item($('brand-list'), brand.name);
+    if (manager) {
+      action(row, 'Edit', async () => {
+        const name = window.prompt('Brand name', brand.name);
+        if (name !== null) { await api(`${base()}/brands/${brand.id}`, 'PUT', { name }); await refresh(); }
+      });
+    }
     if (manager) action(row, 'Delete', async () => { if (window.confirm('Delete this brand?')) { await api(`${base()}/brands/${brand.id}`, 'DELETE'); await refresh(); } });
   });
   if (!brands.length) item($('brand-list'), 'No brands yet.');
@@ -68,6 +74,16 @@ async function refresh() {
   campaigns.forEach((campaign) => {
     const row = item($('campaign-list'), `${campaign.title} · ${campaign.status}`);
     const path = `${base()}/campaigns/${campaign.id}`;
+    if (editor && campaign.status === 'draft') {
+      action(row, 'Edit', async () => {
+        const title = window.prompt('Campaign title', campaign.title);
+        if (title === null) return;
+        const slug = window.prompt('Campaign slug', campaign.slug);
+        if (slug === null) return;
+        await api(path, 'PUT', { title, slug, brand_id: campaign.brand_id });
+        await refresh();
+      });
+    }
     if (editor && campaign.status === 'draft') action(row, 'Submit for review', async () => { await api(`${path}/transition`, 'POST', { status: 'in_review' }); await refresh(); });
     if (manager && campaign.status === 'in_review') action(row, 'Return to draft', async () => { await api(`${path}/transition`, 'POST', { status: 'draft' }); await refresh(); });
     if (manager && campaign.status === 'draft') action(row, 'Delete', async () => { if (window.confirm('Delete this draft?')) { await api(path, 'DELETE'); await refresh(); } });

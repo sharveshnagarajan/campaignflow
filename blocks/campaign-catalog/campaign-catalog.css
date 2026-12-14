@@ -1,0 +1,19 @@
+.campaign-catalog .campaign-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: 20px;
+}
+
+.campaign-catalog article {
+  background: #fff;
+  color: #122d29;
+  border: 1px solid #dce5df;
+  border-radius: 16px;
+  padding: 24px;
+}
+
+.campaign-catalog select {
+  font: inherit;
+  padding: 8px;
+  border-radius: 6px;
+}

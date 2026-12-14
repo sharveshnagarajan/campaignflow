@@ -1,0 +1,21 @@
+.campaign-banner {
+  background: #122d29;
+  color: #fff;
+  border-radius: 24px;
+  padding: clamp(24px, 7vw, 80px);
+}
+
+.campaign-banner h1 {
+  font-size: clamp(2rem, 6vw, 4.5rem);
+  line-height: 1.08;
+  margin: 0 0 20px;
+}
+
+.campaign-banner .campaign-cta {
+  display: inline-block;
+  background: #d7f78b;
+  color: #122d29;
+  padding: 12px 22px;
+  border-radius: 8px;
+  font-weight: 700;
+}

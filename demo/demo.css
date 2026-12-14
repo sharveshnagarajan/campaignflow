@@ -1,0 +1,8 @@
+* { box-sizing: border-box; }
+body { margin: 0; background: #f4f7f3; color: #122d29; font: 16px/1.6 system-ui, sans-serif; }
+header, main, footer { max-width: 1200px; margin: auto; padding: 24px; }
+header { display: flex; justify-content: space-between; align-items: center; }
+header strong { font-size: 1.5rem; }
+a { color: inherit; }
+section { margin-bottom: 40px; }
+a:focus-visible, select:focus-visible { outline: 3px solid #c46b18; outline-offset: 4px; }

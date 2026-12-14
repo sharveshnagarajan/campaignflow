@@ -10,13 +10,19 @@ let metrics = [];
 const imageUrls = new Map();
 function clearImages() { imageUrls.forEach((url) => URL.revokeObjectURL(url)); imageUrls.clear(); }
 const notice = (message) => { $('notice').textContent = message; };
+function checkSession(response) {
+  if (response.status === 401 && token) {
+    reset();
+    throw new Error('Your session expired. Sign in again.');
+  }
+}
 async function api(path, method = 'GET', data = undefined) {
   const response = await fetch(`/api/v1${path}`, {
     method,
     headers: { 'Content-Type': 'application/json', 'X-CF-CSRF': '1', ...(token && token !== 'cookie' ? { Authorization: `Bearer ${token}` } : {}) },
     ...(data ? { body: JSON.stringify(data) } : {}),
   });
-  if (response.status === 401 && token) reset();
+  checkSession(response);
   if (!response.ok) {
     const result = await response.json().catch(() => ({}));
     throw new Error(typeof result.detail === 'string' ? result.detail : `Request failed (${response.status})`);
@@ -61,7 +67,7 @@ async function run(task) {
 const values = (form) => Object.fromEntries(new FormData(form));
 function option(value, label) { const el = document.createElement('option'); el.value = value; el.textContent = label; return el; }
 function item(list, label) { const el = document.createElement('li'); el.textContent = label; list.append(el); return el; }
-function action(parent, label, handler) { const button = document.createElement('button'); button.textContent = label; button.type = 'button'; button.addEventListener('click', () => run(handler)); parent.append(button); }
+function action(parent, label, handler) { const button = document.createElement('button'); button.textContent = label; button.type = 'button'; button.addEventListener('click', () => run(() => handler(button))); parent.append(button); }
 const base = () => `/organizations/${org}`;
 async function organizations() {
   const rows = await api('/organizations');
@@ -84,13 +90,21 @@ async function refresh() {
   const editor = manager || role === 'author';
   const reviewer = manager || role === 'reviewer';
   clearImages(); assets = []; $('media-list').replaceChildren(); $('media').hidden = !org || !editor;
-  if (org && editor) await loadMedia();
+
   $('lead-list').replaceChildren(); $('leads').hidden = !org || !manager;
-  if (org && manager) await loadLeads();
+
   metrics = []; $('analytics-report').replaceChildren(); $('analytics-filter').replaceChildren(); $('analytics').hidden = !org || !manager;
-  if (org && manager) await loadAnalytics();
+
   $('security').hidden = !org || role !== 'owner';
   $('member-list').replaceChildren(); $('audit-list').replaceChildren();
+  document.querySelectorAll('#workspace nav a[href^="#"]').forEach((link) => {
+    link.hidden = Boolean($(link.hash.slice(1))?.hidden);
+  });
+  if (org && editor) await loadMedia();
+  if (org && manager) {
+    await loadLeads();
+    await loadAnalytics();
+  }
   if (org && role === 'owner') await loadSecurity();
   $('brand').hidden = !org || !manager; $('campaign').hidden = !org || !editor;
   if (!org) { item($('brand-list'), 'Create an organization to begin.'); return; }
@@ -122,7 +136,7 @@ async function refresh() {
   campaigns.forEach((campaign) => {
     const row = item($('campaign-list'), `${campaign.title} · ${campaign.status}`);
     const path = `${base()}/campaigns/${campaign.id}`;
-    if (editor && campaign.status === 'draft') action(row, 'Page builder', async () => openBuilder(path, campaign.title));
+    if (editor && campaign.status === 'draft') action(row, 'Page builder', async (trigger) => openBuilder(path, campaign.title, trigger));
     if (editor && campaign.status === 'draft') {
       action(row, 'Edit', async () => {
         const title = window.prompt('Campaign title', campaign.title);
@@ -200,20 +214,24 @@ $('organization').addEventListener('submit', (e) => { e.preventDefault(); run(as
 $('brand').addEventListener('submit', (e) => { e.preventDefault(); run(async () => { await api(`${base()}/brands`, 'POST', values(e.target)); e.target.reset(); await refresh(); }); });
 $('campaign').addEventListener('submit', (e) => { e.preventDefault(); run(async () => { const data = values(e.target); data.brand_id = Number(data.brand_id); await api(`${base()}/campaigns`, 'POST', data); e.target.reset(); await refresh(); }); });
 
+let editorTrigger;
 let contentPath = '';
 let version = 0;
 let blocks = [];
 let saved = '[]';
 function dirty() { return JSON.stringify(blocks) !== saved; }
 function closeBuilder() {
+  editorTrigger = null;
   contentPath = ''; version = 0; blocks = []; saved = '[]';
   ['builder-title', 'findings', 'history'].forEach((id) => $(id).replaceChildren());
   $('builder').hidden = true; document.querySelectorAll('#workspace aside, #brands, #campaigns, #leads, #media, #security, #analytics').forEach((el) => { el.inert = false; }); $('blocks').replaceChildren(); $('preview').replaceChildren();
 }
-async function openBuilder(path, title) {
+async function openBuilder(path, title, trigger) {
+  editorTrigger = trigger;
   const data = await api(`${path}/content`);
   contentPath = `${path}/content`; version = data.version; blocks = data.blocks; saved = JSON.stringify(blocks); await loadHistory();
   $('builder-title').textContent = title; $('builder').hidden = false; document.querySelectorAll('#workspace aside, #brands, #campaigns, #leads, #media, #security, #analytics').forEach((el) => { el.inert = true; }); renderBlocks();
+  $('block-type').focus();
 }
 function preview() {
   $('preview').replaceChildren();
@@ -264,7 +282,11 @@ $('save-content').addEventListener('click', () => run(async () => {
   const data = await api(contentPath, 'PUT', { version, blocks }); version = data.version; saved = JSON.stringify(blocks); await loadHistory();
 }));
 $('close-builder').addEventListener('click', () => {
-  if (!dirty() || window.confirm('Discard unsaved changes?')) closeBuilder();
+  if (!dirty() || window.confirm('Discard unsaved changes?')) {
+    const trigger = editorTrigger;
+    closeBuilder();
+    trigger?.focus();
+  }
 });
 window.addEventListener('beforeunload', (e) => { if (dirty()) { e.preventDefault(); } });
 async function loadHistory() {
@@ -302,7 +324,7 @@ async function loadLeads() {
 async function download(path, filename) {
   const headers = token === 'cookie' ? {} : { Authorization: `Bearer ${token}` };
   const response = await fetch(`/api/v1${path}`, { headers });
-  if (response.status === 401) reset();
+  checkSession(response);
   if (!response.ok) throw new Error('Export failed');
   const url = URL.createObjectURL(await response.blob());
   const link = document.createElement('a');
@@ -316,9 +338,14 @@ $('export-leads').addEventListener('click', () => run(() => download(`${base()}/
 async function loadMedia() {
   assets = await api(`${base()}/assets`);
   clearImages();
+  const currentAssets = assets;
   await Promise.all(assets.map(async (a) => {
     const response = await fetch(`/api/v1${base()}/assets/${a.id}`, { headers: { ...(token !== 'cookie' ? { Authorization: `Bearer ${token}` } : {}), 'X-CF-CSRF': '1' } });
-    if (response.ok) imageUrls.set(a.id, URL.createObjectURL(await response.blob()));
+    checkSession(response);
+    if (response.ok) {
+      const blob = await response.blob();
+      if (assets === currentAssets) imageUrls.set(a.id, URL.createObjectURL(blob));
+    }
   }));
   $('media-list').replaceChildren();
   assets.forEach((a) => {
@@ -335,6 +362,7 @@ $('upload-media').addEventListener('click', () => run(async () => {
   const file = $('media-file').files[0];
   if (!file) throw new Error('Choose an image');
   const response = await fetch(`/api/v1${base()}/assets?name=${encodeURIComponent(file.name)}`, { method: 'POST', headers: { ...(token !== 'cookie' ? { Authorization: `Bearer ${token}` } : {}), 'X-CF-CSRF': '1' }, body: file });
+  checkSession(response);
   if (!response.ok) throw new Error('Image upload rejected');
   $('media-file').value = ''; await loadMedia();
 }));

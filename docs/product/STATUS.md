@@ -55,3 +55,7 @@ PostgreSQL 17.12 ran on a private Unix socket without TCP. The new runner create
 ## Publication and privacy follow-up
 
 All 63 SQLite and 25 PostgreSQL executions passed after locking publication reads, moving enquiry database operations off the event loop, selecting only media metadata for lists, recording transition actors, and adding optional slug matching for retention. No automatic purge enabled on a real database. Scope 88.5%, ₹0.
+
+## Dashboard, EDS and measurement follow-up
+
+Real Chrome exercised 390, 768 and 1440 px layouts, navigation visibility, editor focus entry and return, revocation through another session, and all five local EDS decorators. API workloads now include campaigns, asset metadata and analytics. The SQLite suite recorded 81% statement coverage across the selected backend files. Scope remains 88.5%. Additional cost ₹0.

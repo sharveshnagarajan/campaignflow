@@ -40,8 +40,16 @@ try {
  const ready=()=>wait(()=>js("document.querySelector('#notice')?.textContent==='Ready'"));
  async function fill(form,data,button,expected){await js(`(()=>{const f=document.querySelector(${JSON.stringify(form)});for(const [k,v] of Object.entries(${JSON.stringify(data)}))f.elements[k].value=v;f.querySelector(${JSON.stringify(button||'button')}).click()})()`);if(expected) await wait(()=>js("document.querySelector('#notice').textContent.startsWith("+JSON.stringify(expected)+")")); else await ready();}
  async function click(selector,label){await js(`[...document.querySelectorAll(${JSON.stringify(selector)})].find(b=>b.textContent===${JSON.stringify(label)}).click()`);await ready();}
- await send('Page.enable');await send('Page.navigate',{url:'http://127.0.0.1:8765/workspace/'});
+ await send('Page.enable');
+ await send('Page.addScriptToEvaluateOnNewDocument',{source:`
+   window.metrics = {lcp:null, layoutShiftSum:0};
+   new PerformanceObserver(list => { for (const entry of list.getEntries()) window.metrics.lcp=entry.startTime; }).observe({type:'largest-contentful-paint',buffered:true});
+   new PerformanceObserver(list => { for (const entry of list.getEntries()) if (!entry.hadRecentInput) window.metrics.layoutShiftSum+=entry.value; }).observe({type:'layout-shift',buffered:true});
+ `});
+ await send('Page.navigate',{url:'http://127.0.0.1:8765/workspace/'});
  await wait(()=>js("!!document.querySelector('#register') && document.readyState==='complete'"));
+ await sleep(500);
+ console.log('Initial workspace navigation',await js("({...window.metrics, loadMs:performance.getEntriesByType('navigation')[0].loadEventEnd})"));
  const account={email:'alpha@example.test',password:'fictional-password-123'};
  async function register(data) {
    await fill('#login',data,'#register','Email verification required');
@@ -54,6 +62,7 @@ try {
  }
  await register(account);
  assert.equal(await js("document.querySelector('#workspace').hidden"),false);
+ assert.equal(await js("document.querySelectorAll('#workspace nav a[hidden]').length"),4);
  await fill('#organization',{name:'Alpha',slug:'alpha'});
  await js("(()=>{const canvas=document.createElement('canvas');canvas.width=20;canvas.height=20;const transfer=new DataTransfer();const bytes=Uint8Array.from(atob(canvas.toDataURL().split(',')[1]),c=>c.charCodeAt(0));transfer.items.add(new File([bytes],'test.png',{type:'image/png'}));document.querySelector('#media-file').files=transfer.files;})()");
  await click('#upload-media','Upload image');
@@ -70,12 +79,15 @@ try {
  prompts=['Winter','winter'];await click('#campaign-list button','Edit');
  assert.match(await js("document.querySelector('#campaign-list').textContent"),/Winter/);
  await click('#campaign-list button','Page builder');
+ assert.equal(await js("document.activeElement.id"),'block-type');
  await click('#add-block','Add block');
  await js("document.querySelector('#blocks textarea').value='Safe <img src=x onerror=alert(1)>';document.querySelector('#blocks textarea').dispatchEvent(new Event('input'))");
  assert.equal(await js("document.querySelector('#preview img')===null"),true);
  await click('#save-content','Save content');
  await click('#close-builder','Close editor');
+ assert.equal(await js("document.activeElement.textContent"),'Page builder');
  await click('#campaign-list button','Page builder');
+ assert.equal(await js("document.activeElement.id"),'block-type');
  assert.match(await js("document.querySelector('#preview').textContent"),/Safe <img/);
  await click('#quality-report','Check saved quality');
  assert.match(await js("document.querySelector('#findings').textContent"),/Blocked/);
@@ -98,6 +110,7 @@ try {
  assert.match(await js("document.querySelector('#findings').textContent"),/Ready for review/);
  await click('#restore-content','Restore revision');
  await click('#close-builder','Close editor');
+ assert.equal(await js("document.activeElement.textContent"),'Page builder');
  await click('#campaign-list button','Submit for review');
  assert.match(await js("document.querySelector('#campaign-list').textContent"),/in_review/);
  await click('#campaign-list button','Return to draft');
@@ -155,7 +168,11 @@ try {
  await click('#member-list button','Remove member');
  assert.doesNotMatch(await js("document.querySelector('#member-list').textContent"),/beta@example.test/);
  await click('#purge-leads','Delete older enquiries');
- await send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
+ for(const width of [1440,768,390]){
+   await send('Emulation.setDeviceMetricsOverride',{width,height:844,deviceScaleFactor:1,mobile:width<720});
+   assert.equal(await js('document.documentElement.scrollWidth <= innerWidth'),true);
+   assert.equal(await js("document.querySelectorAll('#workspace nav a[hidden]').length"),0);
+ }
  assert.equal(await js('document.documentElement.scrollWidth <= innerWidth'),true);
  await click('#revoke-all','Sign out all sessions');
  assert.equal(await js("document.querySelector('#workspace').hidden"),true);
@@ -165,13 +182,22 @@ try {
  await fill('#recover',{token:await wait(()=>codes.shift()),password:account.password},null,'Password reset');
  assert.equal(await js("document.querySelector('#recover input').value"),'');
  await fill('#login',account);
- await click('#logout','Sign out');
+ // Revoke via a second session and check how the workspace handles a real 401.
+ const second=await fetch('http://127.0.0.1:8765/api/v1/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(account)});
+ assert.equal(second.status,200);
+ const revoked=await fetch('http://127.0.0.1:8765/api/v1/auth/revoke-all',{method:'POST',headers:{Authorization:'Bearer '+(await second.json()).access_token}});
+ assert.equal(revoked.status,200);
+ await js("document.querySelector('#export-leads').click()");
+ await wait(()=>js("document.querySelector('#workspace').hidden && document.querySelector('#notice').textContent.includes('session expired')"));
+ assert.equal(await js("document.querySelector('#lead-list').childElementCount"),0);
  await send('Page.navigate',{url:'http://127.0.0.1:8765/demo/eds/'});
  await wait(()=>js("document.documentElement.dataset.previewReady==='true'"));
  assert.equal(await js("document.querySelector('.campaign-banner').getAttribute('aria-label')"),'Summer collection');
  assert.equal(await js("document.querySelector('.campaign-action a').rel"),'noopener noreferrer');
  assert.equal(await js("document.querySelector('.campaign-enquiry').getAttribute('role')"),'region');
  assert.equal(await js(`(async()=>{const image=await import('/blocks/campaign-image/campaign-image.js');const b=document.querySelector('.campaign-image');b.append(document.createElement('img'));image.default(b);return b.querySelector('img').loading})()`),'lazy');
- console.log('PASS: verification, recovery, all four local EDS decorators');
+ assert.equal(await js(`(()=>{const filter=document.querySelector('.campaign-catalog select');filter.selectedIndex=1;filter.dispatchEvent(new Event('change'));return document.querySelector('.campaign-catalog article:not([hidden])').dataset.brand})()`),'North');
+ assert.equal(await js("document.querySelector('.campaign-catalog [role=status]').textContent"),'1 campaigns available');
+ console.log('PASS: verification, recovery, all five local EDS decorators');
  console.log('PASS: real Chrome registration, login, organization, brand/campaign create and edit, review, return, logout, tenant UI isolation, mobile overflow');
 } finally {ws?.close();for(const p of children)p.kill();await sleep(1000);await rm(dir,{recursive:true,force:true});}

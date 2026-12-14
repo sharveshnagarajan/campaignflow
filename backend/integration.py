@@ -103,6 +103,9 @@ def benchmark(client, path):
         assert response.json()["version"] == version
 
     measure("organizations", lambda: client.get("/api/v1/organizations").raise_for_status())
+    base = path.split("/campaigns/")[0]
+    for suffix in ("campaigns", "assets", "analytics"):
+        measure(suffix, lambda: client.get(f"{base}/{suffix}").raise_for_status())
     measure("revision-write", write)
     measure("content-read", lambda: client.get(path).raise_for_status())
     campaign = int(path.split("/")[-2])

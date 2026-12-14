@@ -21,3 +21,6 @@ def health():
 def quality(draft: Draft):
     findings = validate_campaign(draft.model_dump())
     return {"valid": not findings, "findings": findings}
+
+from backend.auth import router as auth_router
+app.include_router(auth_router)

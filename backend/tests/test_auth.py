@@ -13,8 +13,12 @@ class AuthTests(unittest.TestCase):
         attempts.clear()
         import tempfile
         self.directory = tempfile.TemporaryDirectory()
-        self.engine = make_engine("sqlite:///" + self.directory.name + "/test.sqlite3")
-        Base.metadata.create_all(self.engine)
+        if hasattr(self, "engine_factory"):
+            self.engine = self.engine_factory(self)
+            self.assertEqual(self.engine.dialect.name, "postgresql")
+        else:
+            self.engine = make_engine("sqlite:///" + self.directory.name + "/test.sqlite3")
+            Base.metadata.create_all(self.engine)
         def override():
             with DBSession(self.engine) as session:
                 yield session

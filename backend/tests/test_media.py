@@ -60,7 +60,8 @@ class MediaTests(test_auth.AuthTests):
                                json={"name": "Bytes", "slug": "bytes"}).json()["id"]
         with Session(self.engine) as db, db.begin():
             db.execute(text("INSERT INTO assets (organization_id, name, content) "
-                            "VALUES (:org, 'Quota fixture', zeroblob(50000000))"), {"org": org})
+                            "VALUES (:org, 'Quota fixture', :content)"),
+                       {"org": org, "content": bytes(50_000_000)})
         image = io.BytesIO()
         Image.new("RGB", (1, 1)).save(image, format="PNG")
         result = self.client.post(f"/api/v1/organizations/{org}/assets",

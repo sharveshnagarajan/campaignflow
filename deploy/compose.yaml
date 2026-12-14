@@ -1,6 +1,27 @@
+name: campaignflow-v2
+x-runtime: &runtime
+  build:
+    context: ..
+    dockerfile: deploy/Dockerfile
+  restart: unless-stopped
+  mem_limit: 1g
+  cpus: 2
+  stop_grace_period: 20s
+  security_opt: [no-new-privileges:true]
+  environment: &config
+    DATABASE_URL: ${CF_DATABASE_URL:?Set PostgreSQL connection URL}
+    CF_LIMIT_MODE: database
+    CF_COOKIE_SESSIONS: ${CF_COOKIE_SESSIONS:-0}
+    CF_ORIGIN: https://localhost:18443
+    CF_LOG_REQUESTS: "1"
+    CF_OPERATORS: ${CF_OPERATORS:-}
+    CF_MODERATORS: ${CF_MODERATORS:-}
 services:
   db:
     image: postgres:17
+    user: postgres
+    restart: unless-stopped
+    mem_limit: 1g
     environment:
       POSTGRES_DB: campaignflow
       POSTGRES_USER: campaignflow
@@ -13,16 +34,44 @@ services:
       timeout: 5s
       retries: 12
   app:
-    build:
-      context: ..
-      dockerfile: deploy/Dockerfile
-    environment:
-      DATABASE_URL: ${CF_DATABASE_URL:?Set PostgreSQL connection URL}
+    <<: *runtime
     depends_on:
       db:
         condition: service_healthy
-    ports:
-      - "127.0.0.1:8001:8001"
-    command: ["sh", "-c", "alembic -c backend/alembic.ini upgrade head && exec uvicorn backend.app:app --host 0.0.0.0 --port 8001"]
+    ports: ["127.0.0.1:18001:8001"]
+    command: ["sh", "-ec", "alembic -c backend/alembic.ini upgrade head && exec uvicorn backend.app:app --host 0.0.0.0 --port 8001 --workers 2 --no-access-log --no-proxy-headers"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/api/v1/ready',timeout=3)"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+  worker:
+    <<: *runtime
+    profiles: [automation]
+    command: ["python", "-m", "backend.worker"]
+    environment:
+      <<: *config
+      CF_SMTP_HOST: ${CF_SMTP_HOST:-}
+    depends_on:
+      app:
+        condition: service_healthy
+  mailpit:
+    image: axllent/mailpit:v1.27
+    profiles: [mail]
+    user: "1000:1000"
+    mem_limit: 256m
+    ports: ["127.0.0.1:18025:8025"]
+  proxy:
+    image: nginxinc/nginx-unprivileged:stable-alpine
+    profiles: [tls]
+    restart: unless-stopped
+    mem_limit: 128m
+    volumes:
+      - ./local-proxy.conf:/etc/nginx/conf.d/default.conf:ro
+      - ${CF_CERT_DIR:-./certs}:/certs:ro
+    ports: ["127.0.0.1:18443:8443"]
+    depends_on:
+      app:
+        condition: service_healthy
 volumes:
   database:

@@ -23,6 +23,8 @@ jobs:
           python-version: '3.13'
       - run: python -m pip install -r backend/requirements.txt -r deploy/requirements-postgres.txt
       - run: python -m pip check
+      - run: python tools/check_secrets.py
+      - run: sudo apt-get update -qq && sudo apt-get install -y restic
       - run: python -m unittest discover -s backend/tests
       - name: Run application against migrated PostgreSQL
         env:
@@ -35,7 +37,16 @@ jobs:
           python -m backend.integration postgres
           db="${{ job.services.db.id }}"
           docker exec "$db" createdb -U postgres cf_restore
-          docker exec "$db" pg_dump -U postgres -Fc cf_test | docker exec -i "$db" pg_restore --exit-on-error -U postgres -d cf_restore
+          export RESTIC_REPOSITORY="$RUNNER_TEMP/vault" RESTIC_PASSWORD_FILE="$RUNNER_TEMP/password"
+          openssl rand -hex 32 > "$RESTIC_PASSWORD_FILE"
+          restic init
+          export PGHOST=localhost PGUSER=postgres PGDATABASE=cf_test PGPASSWORD=disposable
+          bash deploy/backup.sh postgres
+          time restic dump latest /campaignflow.dump | docker exec -i "$db" pg_restore --exit-on-error -U postgres -d cf_restore
+          DATABASE_URL="sqlite:///$RUNNER_TEMP/source.db" alembic -c backend/alembic.ini upgrade head
+          bash deploy/backup.sh sqlite "$RUNNER_TEMP/source.db"
+          restic dump latest /campaignflow.sqlite3 > "$RUNNER_TEMP/restored.db"
+          python -c 'import sqlite3,os; db=sqlite3.connect(os.environ["RUNNER_TEMP"]+"/restored.db"); assert db.execute("PRAGMA integrity_check").fetchone()==("ok",); assert db.execute("SELECT version_num FROM alembic_version").fetchone()==("0011",)'
           test "$(docker exec "$db" psql -U postgres -d cf_restore -Atc 'SELECT count(*) FROM content_revisions')" = 56
           alembic -c backend/alembic.ini downgrade base
           alembic -c backend/alembic.ini upgrade head

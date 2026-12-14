@@ -86,3 +86,6 @@ app.include_router(jobs_router)
 app.include_router(notices_router)
 from backend.assistance import router as assistance_router
 app.include_router(assistance_router)
+from backend.operations import observe, router as operations_router
+app.middleware("http")(observe)
+app.include_router(operations_router)

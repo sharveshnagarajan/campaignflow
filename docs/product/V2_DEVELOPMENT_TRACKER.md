@@ -31,3 +31,9 @@ Phase 2 commit 97850eb passed Build 49344830906, Compose 49344830867 and Postgre
 ### Phase 3 checkpoint
 
 Explicit writing requests for ten tasks operate on one user-selected block. Fixed loopback provider, disabled default, bounded response, plain text schema and unsaved review. API regression passed for roles, mock output, timeout, HTML rejection and disabled state. No installed model, no download or measured inference. Next recheck CI and build local operations.
+
+Phase 3 commit 24a1c8c passed Build 49345307196, Local release 49345307208 and Compose 49345307361. The browser startup rerun passed.
+
+### Phase 4 checkpoint
+
+Two workers on port 18766 served 600 authenticated list requests over 200 campaigns and four tenants. Zero errors, 921 requests/s, median 4.28 ms, p95 5.77 ms, p99 7.01 ms, child CPU 2.80 s and native macOS peak RSS 162611200 bytes including setup. Short workload only. Added private metrics, request IDs, disposable certificate TLS, optional worker and mail profiles, encrypted Restic backup and CI restore drills. Docker and Restic absent locally. Next verify Actions and update the workspace.

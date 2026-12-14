@@ -5,3 +5,8 @@ node_modules
 *.sqlite3
 .env
 .env.*
+
+deploy/certs
+*.key
+*.db
+*.dump

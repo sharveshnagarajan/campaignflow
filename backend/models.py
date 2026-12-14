@@ -138,3 +138,46 @@ class Decision(Base):
     action: Mapped[str] = mapped_column(String(24))
     note: Mapped[str] = mapped_column(String(500))
     created: Mapped[int]
+
+
+class Job(Base):
+    __tablename__ = "jobs"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    organization_id: Mapped[int] = mapped_column(ForeignKey("organizations.id"), index=True)
+    actor: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    campaign_id: Mapped[int | None] = mapped_column(ForeignKey("campaigns.id", ondelete="SET NULL"))
+    revision: Mapped[int | None]
+    kind: Mapped[str] = mapped_column(String(16))
+    days: Mapped[int | None]
+    due: Mapped[int] = mapped_column(index=True)
+    state: Mapped[str] = mapped_column(String(16), default="queued")
+    attempts: Mapped[int] = mapped_column(default=0)
+
+
+class JobRun(Base):
+    __tablename__ = "job_runs"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    job_id: Mapped[int] = mapped_column(ForeignKey("jobs.id"), index=True)
+    at: Mapped[int]
+    result: Mapped[str] = mapped_column(String(32))
+    affected: Mapped[int]
+
+
+class Preference(Base):
+    __tablename__ = "preferences"
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), primary_key=True)
+    enabled: Mapped[bool] = mapped_column(default=True)
+    email: Mapped[bool] = mapped_column(default=False)
+
+
+class Notice(Base):
+    __tablename__ = "notices"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    organization_id: Mapped[int | None] = mapped_column(ForeignKey("organizations.id"))
+    event: Mapped[str] = mapped_column(String(80))
+    created: Mapped[int]
+    seen: Mapped[bool] = mapped_column(default=False)
+    delivery: Mapped[str] = mapped_column(String(16))
+    attempts: Mapped[int] = mapped_column(default=0)
+    due: Mapped[int] = mapped_column(index=True)

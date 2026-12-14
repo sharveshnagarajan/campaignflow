@@ -60,6 +60,8 @@ async def submit(organization: str, slug: str, request: Request, session: DBSess
                             purpose="Respond to this enquiry"))
         from backend.analytics import increment
         increment(session,item,"enquiries")
+        from backend.notices import notify
+        notify(session, "new_enquiry", org=item.organization_id)
         save(session)
     return HTMLResponse("<!doctype html><html lang=en><title>Enquiry received</title><h1>Thank you for your enquiry.</h1></html>",headers={"Cache-Control":"no-store","Content-Security-Policy":"default-src 'none'; frame-ancestors 'none'"})
 

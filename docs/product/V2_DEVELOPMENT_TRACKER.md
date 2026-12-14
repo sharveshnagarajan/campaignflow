@@ -19,3 +19,9 @@ Original score 11.5/13. V2 uses nine equally weighted phase gates with 1 for com
 ### Phase 1 checkpoint
 
 Migration 0010 adds bounded database quotas, cascading consent receipts, reports and moderator decisions. PostgreSQL uses a transaction advisory lock and SQLite uses an immediate transaction. This avoids a mandatory Valkey service at local scale. Operator-provided verified moderator IDs cannot review their own organizations. Owner-assisted withdrawal and erasure require external requester identity checks. SQLite upgrade and downgrade passed. Three Python processes accepted seven and rejected eleven attempts. 62 backend executions passed. Lightweight secret patterns passed. pip-audit found no known pinned Python issues. npm reported six moderate development findings in the ESLint chain. Real model inventory empty. Next verify CI and implement durable jobs and notification delivery.
+
+Phase 1 commit 467093e passed runs 49344034812, 49344034700 and 49344034796.
+
+### Phase 2 checkpoint
+
+Migration 0011 adds transactional schedules, runs, inbox and preferences. One worker command polls every five seconds. Calendar and retention APIs enforce roles. Publication reuses lifecycle checks. Retention retries and SMTP delivery use bounded retries. Local TCP SMTP receiver verified one fictional message after correcting its handling of uppercase QUIT. All 66 executions passed. SQLite migration cycle and application races passed. Next verify remote checks and add optional assistance. UI work remains in phase 5.

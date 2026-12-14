@@ -128,7 +128,13 @@ def delete_campaign(org_id: int, item_id: int, record: Session = Depends(current
 
 @router.post("/campaigns/{item_id}/transition")
 def transition(org_id: int, item_id: int, data: Transition, record: Session = Depends(current_session), session: DBSession = Depends(db)):
-    require_role(session, record.user_id, org_id, EDIT | REVIEW)
+    item = apply_transition(org_id, item_id, data, record.user_id, session)
+    save(session)
+    return campaign_data(item)
+
+
+def apply_transition(org_id, item_id, data, uid, session):
+    require_role(session, uid, org_id, EDIT | REVIEW)
     item = lock_campaign(session, org_id, item_id)
     allowed = {("draft", "in_review"): EDIT, ("in_review", "draft"): REVIEW,
                ("in_review", "approved"): REVIEW, ("approved", "published"): MANAGE,
@@ -137,7 +143,7 @@ def transition(org_id: int, item_id: int, data: Transition, record: Session = De
     roles = allowed.get((item.status, data.status))
     if roles is None:
         raise HTTPException(409, "Transition unavailable")
-    require_role(session, record.user_id, org_id, roles)
+    require_role(session, uid, org_id, roles)
     if data.status in {"in_review", "approved", "published"}:
         from backend.content import latest, output
         from backend.quality import validate_blocks
@@ -157,5 +163,9 @@ def transition(org_id: int, item_id: int, data: Transition, record: Session = De
         if snapshot:
             session.delete(snapshot)
     item.status = data.status
-    save(session)
-    return campaign_data(item)
+    from backend.notices import notify
+    from backend.auth import audit
+    audit(session, uid, org_id, "campaign_" + data.status)
+    if data.status in {"approved", "published", "draft"}:
+        notify(session, "campaign_" + data.status, org=org_id)
+    return item

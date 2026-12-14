@@ -80,3 +80,7 @@ from backend.identity import router as identity_router
 app.include_router(identity_router, dependencies=[Depends(check_origin)])
 from backend.governance import router as governance_router
 app.include_router(governance_router)
+from backend.jobs import router as jobs_router
+from backend.notices import router as notices_router
+app.include_router(jobs_router)
+app.include_router(notices_router)

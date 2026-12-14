@@ -166,6 +166,9 @@ def throttle(ip, email):
             attempts.popitem(last=False)
 
 def audit(session, actor, org, action):
+    if actor and action in {"password_reset", "email_verified", "revoke_all"}:
+        from backend.notices import notify
+        notify(session, action, user=actor)
     session.add(AuditEvent(actor_id=actor, organization_id=org, action=action, created=int(time.time())))
 
 @router.post("/auth/revoke-all")

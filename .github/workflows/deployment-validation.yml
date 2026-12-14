@@ -28,7 +28,7 @@ jobs:
           docker compose -f deploy/compose.yaml exec -T app alembic -c backend/alembic.ini current
           docker compose -f deploy/compose.yaml exec -T app python -m unittest discover -s backend/tests -v
           curl --fail --silent http://127.0.0.1:8001/workspace/ > /dev/null
-          docker compose -f deploy/compose.yaml exec -T app python -c 'from backend.db import make_engine; from sqlalchemy import text; e=make_engine(); assert e.dialect.name=="postgresql"; c=e.connect(); assert c.execute(text("select version_num from alembic_version")).scalar_one()=="0010"; c.close()'
+          docker compose -f deploy/compose.yaml exec -T app python -c 'from backend.db import make_engine; from sqlalchemy import text; e=make_engine(); assert e.dialect.name=="postgresql"; c=e.connect(); assert c.execute(text("select version_num from alembic_version")).scalar_one()=="0011"; c.close()'
       - if: always()
         run: docker compose -f deploy/compose.yaml logs --tail=100
       - if: always()

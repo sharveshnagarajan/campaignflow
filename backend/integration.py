@@ -124,6 +124,6 @@ if __name__ == "__main__":
     elif sys.argv[1:] != ["sqlite"] or engine.dialect.name != "sqlite":
         raise SystemExit("Use postgres or sqlite on a disposable database")
     with engine.connect() as conn:
-        assert conn.scalar(text("select version_num from alembic_version")) == "0010"
+        assert conn.scalar(text("select version_num from alembic_version")) == "0011"
     with TestClient(app) as client:
         benchmark(client, exercise(client))

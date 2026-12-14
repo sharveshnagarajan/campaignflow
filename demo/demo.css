@@ -5,4 +5,19 @@ header { display: flex; justify-content: space-between; align-items: center; }
 header strong { font-size: 1.5rem; }
 a { color: inherit; }
 section { margin-bottom: 40px; }
-a:focus-visible, select:focus-visible { outline: 3px solid #c46b18; outline-offset: 4px; }
+
+header nav a { text-decoration: none; font-weight: 600; }
+.campaign-banner p:first-child { letter-spacing: .14em; font-size: .75rem; }
+.campaign-banner .campaign-cta { text-decoration: none; }
+.campaign-catalog article { box-shadow: 0 8px 24px rgb(18 45 41 / 6%); }
+.campaign-catalog article > div:first-child { font-size: .75rem; font-weight: 700; text-transform: uppercase; letter-spacing: .1em; color: #45675b; }
+.campaign-catalog article h3 { font-size: 1.35rem; line-height: 1.3; }
+.campaign-catalog article a { font-weight: 600; text-underline-offset: 4px; }
+#contact { border-top: 1px solid #dce5df; padding-top: 24px; }
+
+@media (width <= 480px) {
+  header, main, footer { padding: 16px; }
+  header strong { font-size: 1.2rem; }
+}
+
+main a:focus-visible, header a:focus-visible, select:focus-visible { outline: 3px solid #c46b18; outline-offset: 4px; }

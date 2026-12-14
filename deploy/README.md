@@ -42,3 +42,14 @@ With the repository virtual environment activated, run this in a subshell so the
 For scheduled retention, pass --expected-slug with the fictional organization's slug in addition to --organization and --days. A mismatch stops processing. Verify a backup and run the same command without --apply before enabling an operator schedule.
 
 Run python -m backend.postgres_tests with DATABASE_URL pointing to a disposable local cf_test database using postgresql+psycopg. Use localhost or a private Unix socket, with database creation privileges only on the disposable cluster. This runner creates a new database per scenario and drops only its own random database names. Keep mail, verification and cookie switches unset for the suite. The separate backend.integration exercise needs CF_TEST_MAIL=1 and CF_REQUIRE_VERIFIED=1.
+
+### Local SQLite container
+
+Build the image as above. Use the non-root account's existing home directory. Create a new dedicated Docker volume mounted at /home/appuser, and set DATABASE_URL=sqlite:////home/appuser/campaignflow.sqlite3 for both migration and runtime. From the repository root run the following with an unused local port and fictional data.
+
+```sh
+docker run --rm -v cf-local-data:/home/appuser -e DATABASE_URL=sqlite:////home/appuser/campaignflow.sqlite3 campaignflow:local alembic -c backend/alembic.ini upgrade head
+docker run --rm -v cf-local-data:/home/appuser -e DATABASE_URL=sqlite:////home/appuser/campaignflow.sqlite3 -p 127.0.0.1:8001:8001 campaignflow:local
+```
+
+The Compose application uses PostgreSQL instead. Keep the volume across restarts. The disposable CI SQLite check uses the home directory inside the container without mounting your volume.

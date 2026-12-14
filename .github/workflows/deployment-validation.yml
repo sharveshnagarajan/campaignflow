@@ -1,7 +1,7 @@
 name: Deployment validation
 on:
   push:
-    branches: ['validation/postgres-docker', 'release/v1-local']
+    branches: ['validation/postgres-docker', 'release/v1-local', 'review/v1-identity-hardening']
   workflow_dispatch:
 permissions:
   contents: read
@@ -29,7 +29,12 @@ jobs:
           docker compose -f deploy/compose.yaml exec -T app python -m unittest discover -s backend/tests -v
           curl --fail --silent http://127.0.0.1:8001/workspace/ > /dev/null
           docker compose -f deploy/compose.yaml exec -T app python -c 'from backend.db import make_engine; from sqlalchemy import text; e=make_engine(); assert e.dialect.name=="postgresql"; c=e.connect(); assert c.execute(text("select version_num from alembic_version")).scalar_one()=="0009"; c.close()'
-      - if: always()
-        run: docker compose -f deploy/compose.yaml logs --tail=100
+      - name: Check non-root SQLite startup and writes in a disposable container
+        run: |
+          docker compose -f deploy/compose.yaml run --rm --no-deps -e DATABASE_URL=sqlite:////home/appuser/check.sqlite3 app sh -ec '
+            test "$(id -u)" != 0
+            alembic -c backend/alembic.ini upgrade head
+            CF_REQUIRE_VERIFIED=1 CF_TEST_MAIL=1 python -m backend.integration sqlite
+          '
       - if: always()
         run: docker compose -f deploy/compose.yaml down -v

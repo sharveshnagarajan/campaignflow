@@ -7,8 +7,8 @@ const dir = await mkdtemp(join(tmpdir(), 'campaignflow-'));
 const env = { ...process.env, CF_TEST_MAIL:'1', CF_REQUIRE_VERIFIED:'1', CF_COOKIE_SESSIONS:'0', DATABASE_URL: 'sqlite:///' + dir + '/test.sqlite3' };
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 const children = [];
-function launch(cmd,args) { const p=spawn(cmd,args,{env,stdio:'ignore'}); children.push(p); return p; }
-async function wait(fn) { for(let i=0;i<100;i++){try{const v=await fn();if(v)return v;}catch{} await sleep(100);} throw Error('Timed out'); }
+function launch(cmd,args) { const p=spawn(cmd,args,{env,stdio:['ignore','ignore','inherit']}); children.push(p); return p; }
+async function wait(fn,tries=100) { for(let i=0;i<tries;i++){try{const v=await fn();if(v)return v;}catch{} await sleep(100);} throw Error('Timed out'); }
 let ws;
 try {
  const migration=launch('.venv/bin/alembic',['-c','backend/alembic.ini','upgrade','head']);
@@ -20,7 +20,7 @@ try {
  createInterface({input:server.stdio[3]}).on('line',code=>codes.push(code));
  await wait(async()=> (await fetch('http://127.0.0.1:18765/api/v1/health')).ok);
  launch(process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',['--headless','--disable-gpu','--no-first-run','--remote-debugging-port=0','--user-data-dir='+dir+'/chrome','about:blank']);
- const port=await wait(async()=> (await readFile(dir+'/chrome/DevToolsActivePort','utf8')).split('\n')[0]);
+ const port=await wait(async()=> (await readFile(dir+'/chrome/DevToolsActivePort','utf8')).split('\n')[0],300);
  const pages=await (await fetch('http://127.0.0.1:'+port+'/json/list')).json();
  ws=new WebSocket(pages.find(p=>p.type==='page').webSocketDebuggerUrl);
  await new Promise((r,j)=>{ws.onopen=r;ws.onerror=j;});

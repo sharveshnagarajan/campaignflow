@@ -25,3 +25,9 @@ Phase 1 commit 467093e passed runs 49344034812, 49344034700 and 49344034796.
 ### Phase 2 checkpoint
 
 Migration 0011 adds transactional schedules, runs, inbox and preferences. One worker command polls every five seconds. Calendar and retention APIs enforce roles. Publication reuses lifecycle checks. Retention retries and SMTP delivery use bounded retries. Local TCP SMTP receiver verified one fictional message after correcting its handling of uppercase QUIT. All 66 executions passed. SQLite migration cycle and application races passed. Next verify remote checks and add optional assistance. UI work remains in phase 5.
+
+Phase 2 commit 97850eb passed Build 49344830906, Compose 49344830867 and PostgreSQL job 151849701047. Clean browser job 151849700613 timed out awaiting Chrome DevTools startup before any UI assertions. Local Chrome passed. Added browser diagnostics and a 30-second startup deadline with unchanged assertions.
+
+### Phase 3 checkpoint
+
+Explicit writing requests for ten tasks operate on one user-selected block. Fixed loopback provider, disabled default, bounded response, plain text schema and unsaved review. API regression passed for roles, mock output, timeout, HTML rejection and disabled state. No installed model, no download or measured inference. Next recheck CI and build local operations.

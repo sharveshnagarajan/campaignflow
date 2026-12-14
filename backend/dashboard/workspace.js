@@ -206,6 +206,8 @@ let blocks = [];
 let saved = '[]';
 function dirty() { return JSON.stringify(blocks) !== saved; }
 function closeBuilder() {
+  discardCopy();
+  $('copy-index').replaceChildren();
   contentPath = ''; version = 0; blocks = []; saved = '[]';
   ['builder-title', 'findings', 'history'].forEach((id) => $(id).replaceChildren());
   $('builder').hidden = true; document.querySelectorAll('#workspace aside, #brands, #campaigns, #leads, #media, #security, #analytics').forEach((el) => { el.inert = false; }); $('blocks').replaceChildren(); $('preview').replaceChildren();
@@ -228,6 +230,8 @@ function preview() {
   });
 }
 function renderBlocks() {
+  discardCopy();
+  $('copy-index').replaceChildren(...blocks.map((b, i) => option(i, `${i + 1} · ${b.type}`)));
   $('blocks').replaceChildren();
   blocks.forEach((block, i) => {
     const row = document.createElement('article');
@@ -390,3 +394,31 @@ $('purge-leads').addEventListener('click', () => run(async () => {
     await refresh();
   }
 }));
+
+let pendingCopy;
+function discardCopy() {
+  pendingCopy = null;
+  $('suggestion').textContent = '';
+  $('use-copy').hidden = true;
+}
+$('suggest').addEventListener('click', () => run(async () => {
+  discardCopy();
+  const block = blocks[Number($('copy-index').value)];
+  if (!block || !block.text.trim()) throw new Error('Choose a block containing text.');
+  const original = block.text;
+  const result = await api(contentPath.replace(/\/content$/, '/assist'), 'POST', {
+    task: $('copy-task').value, tone: $('copy-tone').value, text: original,
+  });
+  pendingCopy = { block, original, suggestion: result.suggestion };
+  $('suggestion').textContent = result.suggestion;
+  $('use-copy').hidden = false;
+}));
+$('use-copy').addEventListener('click', () => run(async () => {
+  if (!pendingCopy || !blocks.includes(pendingCopy.block)
+      || pendingCopy.block.text !== pendingCopy.original) throw new Error('Text changed. Request a new suggestion.');
+  pendingCopy.block.text = pendingCopy.suggestion;
+  discardCopy();
+  renderBlocks();
+  notice('Draft updated. Review it before saving.');
+}));
+$('discard-copy').addEventListener('click', discardCopy);

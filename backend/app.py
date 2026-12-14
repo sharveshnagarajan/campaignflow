@@ -84,3 +84,5 @@ from backend.jobs import router as jobs_router
 from backend.notices import router as notices_router
 app.include_router(jobs_router)
 app.include_router(notices_router)
+from backend.assistance import router as assistance_router
+app.include_router(assistance_router)

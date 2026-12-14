@@ -24,3 +24,6 @@ def quality(draft: Draft):
 
 from backend.auth import router as auth_router
 app.include_router(auth_router)
+
+from backend.catalog import router as catalog_router
+app.include_router(catalog_router)

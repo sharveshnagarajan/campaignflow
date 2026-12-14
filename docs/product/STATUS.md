@@ -9,3 +9,5 @@ Next: runtime selection, CI and database foundation. No paid resources authorize
 2026-12-14: FastAPI health and quality endpoints, pinned dependencies, SQLAlchemy organization/brand/campaign models, Alembic initial migration and rollback tested on SQLite. Eight local tests passed. CI remote run not verified. Auth, CRUD and PostgreSQL testing pending.
 
 2026-12-14: previous CI and Adobe Build passed. Added development registration/login/logout, hashed expiring sessions, owner membership and protected organization reads. Eleven tests passed, including cross-tenant denial and expiry. Dependency warnings resolved locally. Public authentication remains blocked pending abuse controls, verification and recovery.
+
+2026-12-14: prior CI passed. Added tenant-scoped brand/campaign CRUD and restricted draft/review/archive transitions. Dashboard integration pending; publishing disabled.

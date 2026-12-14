@@ -87,9 +87,17 @@ def delete_brand(org_id: int, item_id: int, record: Session = Depends(current_se
     save(session)
 
 @router.get("/campaigns")
-def list_campaigns(org_id: int, offset: int = 0, record: Session = Depends(current_session), session: DBSession = Depends(db)):
+def list_campaigns(org_id: int, offset: int = 0, limit: int = 100, query: str = "", status: str = "",
+                   sort: str = "id", record: Session = Depends(current_session), session: DBSession = Depends(db)):
     require_role(session, record.user_id, org_id, READ)
-    return [campaign_data(x) for x in session.scalars(select(Campaign).where(Campaign.organization_id == org_id).order_by(Campaign.id).offset(max(0, offset)).limit(100))]
+    rows = select(Campaign).where(Campaign.organization_id == org_id)
+    if query:
+        rows = rows.where(Campaign.title.icontains(query[:120], autoescape=True))
+    if status:
+        rows = rows.where(Campaign.status == status)
+    order = {"recent": Campaign.id.desc(), "title": Campaign.title}.get(sort, Campaign.id)
+    return [campaign_data(x) for x in session.scalars(rows.order_by(order, Campaign.id)
+            .offset(max(0, offset)).limit(min(100, max(1, limit))))]
 
 @router.post("/campaigns", status_code=201)
 def create_campaign(org_id: int, data: CampaignInput, record: Session = Depends(current_session), session: DBSession = Depends(db)):

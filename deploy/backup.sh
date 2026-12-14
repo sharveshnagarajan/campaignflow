@@ -9,7 +9,11 @@ keep=${CF_KEEP_DAILY:-7}
 [[ $keep =~ ^[1-9][0-9]*$ ]]
 case "$1" in
   postgres)
-    pg_dump -Fc --no-owner | restic backup --stdin --stdin-filename campaignflow.dump --tag cf-postgres
+    if [[ -n ${CF_PG_CONTAINER:-} ]]; then
+      docker exec "$CF_PG_CONTAINER" pg_dump -U postgres -Fc --no-owner "$PGDATABASE"
+    else
+      pg_dump -Fc --no-owner
+    fi | restic backup --stdin --stdin-filename campaignflow.dump --tag cf-postgres
     ;;
   sqlite)
     test -f "$2"

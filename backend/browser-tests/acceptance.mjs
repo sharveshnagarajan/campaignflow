@@ -31,17 +31,30 @@ try {
  async function capture(name) {
    if (process.env.CF_CAPTURE_DEMO !== '1') return;
    await send('Emulation.setDeviceMetricsOverride',{width:1440,height:1000,deviceScaleFactor:1,mobile:false});
-   const section={editor:'#builder',workspace:'#campaigns',analytics:'#analytics'}[name];
-   await js(`document.querySelector('${section}').scrollIntoView({block:'start'})`);
+   const section={editor:'#builder',workspace:'#overview',analytics:'#overview',mobile:'#overview'}[name];
+   if(name==='mobile') await send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
+   if(name!=='mobile' && section==='#overview') await js("if(document.querySelector('#links').hidden) document.querySelector('#nav-toggle').click()");
+   if(section==='#overview') await js('window.scrollTo(0,0)');
+   else await js(`document.querySelector('${section}').scrollIntoView({block:'start'})`);
    await sleep(500);
    const result=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});
-   await writeFile('docs/portfolio/screenshots/'+name+'.png',Buffer.from(result.data,'base64'));
+   await writeFile('docs/portfolio/screenshots/v2-'+name+'.png',Buffer.from(result.data,'base64'));
  }
- const ready=()=>wait(()=>js("document.querySelector('#notice')?.textContent==='Ready'"));
+ const ready=()=>wait(async()=>{
+   if(await js("!!document.querySelector('dialog[open]')")){
+     const answer=prompts.shift()||'';
+     await js(`document.querySelector('#answer').value=${JSON.stringify(answer)};document.querySelector('#accept').click()`);
+     return false;
+   }
+   return js("document.querySelector('#notice')?.textContent==='Ready'");
+ });
  async function fill(form,data,button,expected){await js(`(()=>{const f=document.querySelector(${JSON.stringify(form)});for(const [k,v] of Object.entries(${JSON.stringify(data)}))f.elements[k].value=v;f.querySelector(${JSON.stringify(button||'button')}).click()})()`);if(expected) await wait(()=>js("document.querySelector('#notice').textContent.startsWith("+JSON.stringify(expected)+")")); else await ready();}
  async function click(selector,label){await js(`[...document.querySelectorAll(${JSON.stringify(selector)})].find(b=>b.textContent===${JSON.stringify(label)}).click()`);await ready();}
  await send('Page.enable');await send('Page.navigate',{url:'http://127.0.0.1:18765/workspace/'});
  await wait(()=>js("!!document.querySelector('#register') && document.readyState==='complete'"));
+ await send('Input.dispatchKeyEvent',{type:'keyDown',key:'Tab',code:'Tab',windowsVirtualKeyCode:9});
+ await send('Input.dispatchKeyEvent',{type:'keyUp',key:'Tab',code:'Tab',windowsVirtualKeyCode:9});
+ assert.equal(await js("document.activeElement.classList.contains('skip-link')"),true);
  const account={email:'alpha@example.test',password:'fictional-password-123'};
  async function register(data) {
    await fill('#login',data,'#register','Email verification required');
@@ -105,7 +118,10 @@ try {
  await click('#campaign-list button','Approve');
  assert.equal((await fetch('http://127.0.0.1:18765/p/alpha/winter')).status,404);
  await click('#campaign-list button','Publish');
+ await fill('#schedule',{kind:'withdraw',campaign_id:'1',due:'2035-01-06T09:00'});
+ assert.match(await js("document.querySelector('#upcoming').textContent"),/withdraw/);
  await capture('workspace');
+ await click('#job-list button','Cancel task');
  await send('Browser.setDownloadBehavior',{behavior:'allow',downloadPath:dir});
  await click('#campaign-list button','Export EDS HTML');
  const exported=await wait(()=>readFile(join(dir,'campaign.plain.html'),'utf8'));
@@ -135,7 +151,17 @@ try {
  await js("document.querySelector('#analytics-filter').value='1';document.querySelector('#analytics-filter').dispatchEvent(new Event('change'))");
  assert.match(await js("document.querySelector('#analytics-report').textContent"),/Page views: 1 · Enquiries: 1/);
  assert.equal((await fetch(publicUrl)).status,404);
+ await fill('#brand',{name:'Cedar Studio'});
+ await fill('#campaign',{brand_id:'2',title:'Spring preview',slug:'spring'});
  await capture('analytics');
+ await js("if (!document.querySelector('#links').hidden) document.querySelector('#nav-toggle').click()");
+ await capture('mobile');
+ await click('#dry-run','Preview retention');
+ assert.match(await js("document.querySelector('#eligible').textContent"),/eligible/);
+ await fill('#filters',{query:'Winter'});
+ assert.match(await js("document.querySelector('#campaign-list').textContent"),/Winter/);
+ await click('#read-inbox','Mark all read');
+ assert.match(await js("document.querySelector('#unread').textContent"),/0 unread/);
  await js("document.querySelector('#member-form input').value='private@example.test'");
  assert.equal(await js("[...document.querySelectorAll('input,select,textarea')].filter(el=>!el.labels?.length&&!el.getAttribute('aria-label')).length"),0);
  await click('#logout','Sign out');

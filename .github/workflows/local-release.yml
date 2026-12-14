@@ -41,7 +41,7 @@ jobs:
           openssl rand -hex 32 > "$RESTIC_PASSWORD_FILE"
           restic init
           export PGHOST=localhost PGUSER=postgres PGDATABASE=cf_test PGPASSWORD=disposable
-          bash deploy/backup.sh postgres
+          CF_PG_CONTAINER="$db" bash deploy/backup.sh postgres
           time restic dump latest /campaignflow.dump | docker exec -i "$db" pg_restore --exit-on-error -U postgres -d cf_restore
           DATABASE_URL="sqlite:///$RUNNER_TEMP/source.db" alembic -c backend/alembic.ini upgrade head
           bash deploy/backup.sh sqlite "$RUNNER_TEMP/source.db"

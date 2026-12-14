@@ -37,3 +37,9 @@ Phase 3 commit 24a1c8c passed Build 49345307196, Local release 49345307208 and C
 ### Phase 4 checkpoint
 
 Two workers on port 18766 served 600 authenticated list requests over 200 campaigns and four tenants. Zero errors, 921 requests/s, median 4.28 ms, p95 5.77 ms, p99 7.01 ms, child CPU 2.80 s and native macOS peak RSS 162611200 bytes including setup. Short workload only. Added private metrics, request IDs, disposable certificate TLS, optional worker and mail profiles, encrypted Restic backup and CI restore drills. Docker and Restic absent locally. Next verify Actions and update the workspace.
+
+Infrastructure commit 971acc2 passed Build 49346999909 and Chrome 151857501703. Job 151857501120 exposed a PostgreSQL client archive mismatch. Job 151857501826 exposed a TLS startup race. Matching container dump tooling and bounded certificate-verified readiness retries included with phase 5.
+
+### Phase 5 checkpoint
+
+Updated HTML, CSS, JavaScript, catalog API and browser tests with responsive dashboard, native dialogs, keyboard checks, search/filter/sort/paging, schedule controls, inbox, moderation, operator panel, privacy actions and real analytics. Chrome verified scheduling and cancellation, retention preview, inbox acknowledgement, search and inherited workflows. Four real captures under docs/portfolio/screenshots/v2-*. Lint and tracked-file pattern checks passed. Next verify infrastructure reruns and improve EDS.

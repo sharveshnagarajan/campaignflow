@@ -34,7 +34,7 @@ jobs:
           done
           exit 1
       - run: |
-          curl --fail --retry 8 --retry-connrefused --cacert "$CF_CERT_DIR/local.crt" https://localhost:18443/api/v1/ready
+          curl --fail --retry 8 --retry-all-errors --retry-delay 2 --cacert "$CF_CERT_DIR/local.crt" https://localhost:18443/api/v1/ready
           python3 tools/verify_tls.py
           docker compose -f deploy/compose.yaml ps --status running --services | grep -x worker
       - name: Verify database migration and application

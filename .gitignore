@@ -11,3 +11,9 @@ helix-importer-ui
 # Ensure these files are tracked
 !CLAUDE.md
 !AGENTS.md
+
+.venv/
+__pycache__/
+*.sqlite3
+.env
+.pytest_cache/

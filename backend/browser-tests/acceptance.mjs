@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { mkdtemp, rm, readFile } from 'node:fs/promises';
+import { mkdtemp, rm, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import assert from 'node:assert/strict';
@@ -24,6 +24,15 @@ try {
  ws.onmessage=({data})=>{const m=JSON.parse(data);if(m.id){const p=pending.get(m.id);pending.delete(m.id);if(p) m.error?p.reject(Error(m.error.message)):p.resolve(m.result);} if(m.method==='Page.javascriptDialogOpening') send('Page.handleJavaScriptDialog',{accept:true,promptText:prompts.shift()||''});};
  function send(method,params={}){return new Promise((resolve,reject)=>{const id=++seq;pending.set(id,{resolve,reject});ws.send(JSON.stringify({id,method,params}));});}
  async function js(expression){const r=await send('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});if(r.exceptionDetails)throw Error(JSON.stringify(r.exceptionDetails));return r.result.value;}
+ async function capture(name) {
+   if (process.env.CF_CAPTURE_DEMO !== '1') return;
+   await send('Emulation.setDeviceMetricsOverride',{width:1440,height:1000,deviceScaleFactor:1,mobile:false});
+   const section={editor:'#builder',workspace:'#campaigns',analytics:'#analytics'}[name];
+   await js(`document.querySelector('${section}').scrollIntoView({block:'start'})`);
+   await sleep(500);
+   const result=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});
+   await writeFile('docs/portfolio/screenshots/'+name+'.png',Buffer.from(result.data,'base64'));
+ }
  const ready=()=>wait(()=>js("document.querySelector('#notice')?.textContent==='Ready'"));
  async function fill(form,data,button){await js(`(()=>{const f=document.querySelector(${JSON.stringify(form)});for(const [k,v] of Object.entries(${JSON.stringify(data)}))f.elements[k].value=v;f.querySelector(${JSON.stringify(button||'button')}).click()})()`);await ready();}
  async function click(selector,label){await js(`[...document.querySelectorAll(${JSON.stringify(selector)})].find(b=>b.textContent===${JSON.stringify(label)}).click()`);await ready();}
@@ -71,6 +80,7 @@ try {
  await js("document.querySelectorAll('#blocks textarea')[4].value='Test image';document.querySelectorAll('#blocks textarea')[4].dispatchEvent(new Event('input'));var s=document.querySelector('#blocks select');s.value='1';s.dispatchEvent(new Event('change'))");
  assert.equal(await js("document.querySelector('#preview img').alt"),'Test image');
  await click('#save-content','Save content');
+ await capture('editor');
  await click('#quality-report','Check saved quality');
  assert.match(await js("document.querySelector('#findings').textContent"),/Ready for review/);
  await click('#restore-content','Restore revision');
@@ -82,6 +92,7 @@ try {
  await click('#campaign-list button','Approve');
  assert.equal((await fetch('http://127.0.0.1:8765/p/alpha/winter')).status,404);
  await click('#campaign-list button','Publish');
+ await capture('workspace');
  const publicUrl='http://127.0.0.1:8765/p/alpha/winter';
  const published=await fetch(publicUrl);
  assert.equal(published.status,200);
@@ -96,6 +107,7 @@ try {
  await js("document.querySelector('#analytics-filter').value='1';document.querySelector('#analytics-filter').dispatchEvent(new Event('change'))");
  assert.match(await js("document.querySelector('#analytics-report').textContent"),/Page views: 1 · Enquiries: 1/);
  assert.equal((await fetch(publicUrl)).status,404);
+ await capture('analytics');
  await click('#logout','Sign out');
  await fill('#login',{email:'beta@example.test',password:account.password},'#register');
  await fill('#organization',{name:'Beta',slug:'beta'});

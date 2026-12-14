@@ -62,6 +62,9 @@ app.include_router(analytics_router)
 from backend.eds import router as eds_router
 app.include_router(eds_router)
 
+from backend.body_limit import BodyLimit
+app.add_middleware(BodyLimit)
+
 @app.middleware("http")
 async def security_headers(request, call_next):
     response = await call_next(request)

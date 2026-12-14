@@ -106,3 +106,16 @@ for _ in range(6):
         os.environ["CF_LIMIT_MODE"] = "unknown"
         self.assertEqual(self.client.post("/api/v1/auth/recovery/request",
                          json={"email": "x@example.test"}).status_code, 503)
+
+    def test_authority_and_scope(self):
+        self.campaign()
+        self.enquire()
+        for role in ("viewer", "author", "reviewer", "admin"):
+            result = self.client.put(self.root + "/members", headers=self.owner,
+                                     json={"email": "other@example.test", "role": role})
+            self.assertTrue(result.is_success)
+            for path in ("/leads/1/privacy", "/jobs/preview?days=30"):
+                self.assertEqual(self.client.get(self.root + path, headers=self.other).status_code, 403)
+            self.assertEqual(self.client.get("/api/v1/moderation", headers=self.other).status_code, 403)
+        self.assertEqual(self.client.get(self.root + "/campaigns?query=%25", headers=self.owner).json(), [])
+        self.assertEqual(len(self.client.get(self.root + "/campaigns?query=sale", headers=self.owner).json()), 1)

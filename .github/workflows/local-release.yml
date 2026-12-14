@@ -24,6 +24,13 @@ jobs:
       - run: python -m pip install -r backend/requirements.txt -r deploy/requirements-postgres.txt
       - run: python -m pip check
       - run: python tools/check_secrets.py
+      - run: docker run --rm -v "$PWD:/src:ro" zricethezav/gitleaks:v8.24.3 dir /src --redact --no-banner
+      - name: Dependency and static checks
+        run: |
+          python -m venv "$RUNNER_TEMP/checks"
+          "$RUNNER_TEMP/checks/bin/pip" install pip-audit bandit
+          "$RUNNER_TEMP/checks/bin/pip-audit" -r backend/requirements.txt -r deploy/requirements-postgres.txt
+          "$RUNNER_TEMP/checks/bin/bandit" -r backend -x backend/tests,backend/browser-tests,backend/migrations -ll
       - run: sudo apt-get update -qq && sudo apt-get install -y restic
       - run: python -m unittest discover -s backend/tests
       - name: Run application against migrated PostgreSQL
@@ -33,6 +40,7 @@ jobs:
           CF_REQUIRE_VERIFIED: '1'
           CF_LIMIT_MODE: database
         run: |
+          alembic -c backend/alembic.ini upgrade 0009
           alembic -c backend/alembic.ini upgrade head
           python -m backend.integration postgres
           db="${{ job.services.db.id }}"
@@ -62,9 +70,11 @@ jobs:
         with:
           node-version: '24'
       - run: npm ci
+      - run: npm audit --audit-level=high
+      - run: npm install --prefix "$RUNNER_TEMP/qa" --no-fund --ignore-scripts --no-save axe-core@4.10.3
       - run: npx --no-install stylelint demo/demo.css backend/dashboard/workspace.css backend/dashboard/public.css
       - run: |
           python -m venv .venv
           .venv/bin/python -m pip install -r backend/requirements.txt
           .venv/bin/python -m pip check
-          CHROME="$(command -v google-chrome)" node backend/browser-tests/acceptance.mjs
+          CF_AXE_PATH="$RUNNER_TEMP/qa/node_modules/axe-core/axe.min.js" CHROME="$(command -v google-chrome)" node backend/browser-tests/acceptance.mjs

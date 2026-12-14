@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session as DBSession
-from backend.auth import db, digest, hasher, throttle, audit
+from backend.auth import db, digest, hasher, audit
 from backend.models import IdentityToken, User, Session
 
 router = APIRouter(prefix="/api/v1/auth")

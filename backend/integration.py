@@ -126,4 +126,40 @@ if __name__ == "__main__":
     with engine.connect() as conn:
         assert conn.scalar(text("select version_num from alembic_version")) == "0011"
     with TestClient(app) as client:
-        benchmark(client, exercise(client))
+        path = exercise(client)
+        benchmark(client, path)
+        # Two independent processes compete for the same retention row and quota.
+        import subprocess
+        import os
+        import time
+        from datetime import datetime, timezone
+        root = path.split("/campaigns/")[0]
+        now = int(time.time())
+        body = {"kind": "retention", "days": 30,
+                "due": datetime.fromtimestamp(now + 60, timezone.utc).isoformat()}
+        client.post(root + "/jobs", json=body).raise_for_status()
+        code = """
+import sys
+from backend.auth import engine
+from backend.jobs import tick
+from backend.limits import shared
+from fastapi import HTTPException
+tick(engine, int(sys.argv[1]))
+for _ in range(5):
+    try:
+        shared(engine, [(sys.argv[2], 6)])
+        print("ok")
+    except HTTPException as error:
+        assert error.status_code == 429
+        print("limited")
+"""
+        key = uuid4().hex
+        workers = [subprocess.Popen([sys.executable, "-c", code, str(now + 61), key],
+                                    stdout=subprocess.PIPE) for _ in range(2)]
+        results = []
+        for worker in workers:
+            results.extend(worker.communicate(timeout=45)[0].split())
+            assert worker.returncode == 0
+        assert results.count(b"ok") == 6 and results.count(b"limited") == 4
+        assert len(client.get(root + "/jobs").json()[0]["history"]) == 1
+        print("Verified one retention run and 6/10 allowed across processes")

@@ -40,6 +40,13 @@ try {
    const result=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});
    await writeFile('docs/portfolio/screenshots/v2-'+name+'.png',Buffer.from(result.data,'base64'));
  }
+ async function accessibility(name) {
+   if(!process.env.CF_AXE_PATH) return;
+   if(!await js("Boolean(window.axe)")) await js(await readFile(process.env.CF_AXE_PATH,'utf8'));
+   const results=await js(`axe.run(document,{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa']}}).then(r=>r.violations.map(v=>[v.id,v.nodes.map(n=>n.target)]))`);
+   console.log('axe',name,JSON.stringify(results));
+   assert.deepEqual(results,[]);
+ }
  const ready=()=>wait(async()=>{
    if(await js("!!document.querySelector('dialog[open]')")){
      const answer=prompts.shift()||'';
@@ -55,6 +62,7 @@ try {
  await send('Input.dispatchKeyEvent',{type:'keyDown',key:'Tab',code:'Tab',windowsVirtualKeyCode:9});
  await send('Input.dispatchKeyEvent',{type:'keyUp',key:'Tab',code:'Tab',windowsVirtualKeyCode:9});
  assert.equal(await js("document.activeElement.classList.contains('skip-link')"),true);
+ await accessibility('login');
  const account={email:'alpha@example.test',password:'fictional-password-123'};
  async function register(data) {
    await fill('#login',data,'#register','Email verification required');
@@ -106,6 +114,7 @@ try {
  await js("document.querySelectorAll('#blocks textarea')[4].value='Test image';document.querySelectorAll('#blocks textarea')[4].dispatchEvent(new Event('input'));var s=document.querySelector('#blocks select');s.value='1';s.dispatchEvent(new Event('change'))");
  assert.equal(await js("document.querySelector('#preview img').alt"),'Test image');
  await click('#save-content','Save content');
+ await accessibility('editor');
  await capture('editor');
  await click('#quality-report','Check saved quality');
  assert.match(await js("document.querySelector('#findings').textContent"),/Ready for review/);
@@ -157,6 +166,7 @@ try {
  assert.equal((await fetch(publicUrl)).status,404);
  await fill('#brand',{name:'Cedar Studio'});
  await fill('#campaign',{brand_id:'2',title:'Spring preview',slug:'spring'});
+ await accessibility('overview');
  await capture('analytics');
  await js("if (!document.querySelector('#links').hidden) document.querySelector('#nav-toggle').click()");
  await capture('mobile');
@@ -187,6 +197,7 @@ try {
  await click('#purge-leads','Delete older enquiries');
  await send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
  assert.equal(await js('document.documentElement.scrollWidth <= innerWidth'),true);
+ await accessibility('mobile');
  await click('#revoke-all','Sign out all sessions');
  assert.equal(await js("document.querySelector('#workspace').hidden"),true);
  await js("document.querySelector('#help').open=true");

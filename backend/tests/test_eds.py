@@ -27,6 +27,12 @@ class ExportTests(test_auth.AuthTests):
         self.assertEqual(self.client.put(c+"/content",headers=a,json={"version":0,"blocks":blocks}).status_code,200)
         for status in ("in_review","approved","published"):
             self.assertEqual(self.client.post(c+"/transition",headers=a,json={"status":status}).status_code,200)
+        manifest = c + "/eds/manifest"
+        self.assertEqual(self.client.get(manifest, headers=b).status_code, 403)
+        info = self.client.get(manifest, headers=a).json()
+        self.assertEqual(info["order"], ["hero", "text", "cta"])
+        self.assertEqual(info["assets"], [])
+        self.assertFalse(info["needs_enquiry_integration"])
         result=self.client.get(c+"/eds",headers=a)
         self.assertEqual(result.status_code,200)
         self.assertIn("campaign-banner",result.text)

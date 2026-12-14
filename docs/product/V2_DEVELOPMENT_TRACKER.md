@@ -43,3 +43,9 @@ Infrastructure commit 971acc2 passed Build 49346999909 and Chrome 151857501703. 
 ### Phase 5 checkpoint
 
 Updated HTML, CSS, JavaScript, catalog API and browser tests with responsive dashboard, native dialogs, keyboard checks, search/filter/sort/paging, schedule controls, inbox, moderation, operator panel, privacy actions and real analytics. Chrome verified scheduling and cancellation, retention preview, inbox acknowledgement, search and inherited workflows. Four real captures under docs/portfolio/screenshots/v2-*. Lint and tracked-file pattern checks passed. Next verify infrastructure reruns and improve EDS.
+
+Phase 5 commit 4853bd0 passed Build 49348776413 and Local release 49348775467. Compose 49348775799 completed TLS, secure login, worker presence and database checks. Encrypted PostgreSQL and SQLite restore assertions passed.
+
+### Phase 6 checkpoint
+
+Added authorized asset manifests with alt text, position and publication revision. Updated three decorators and authoring guidance. Chrome downloaded real exports and checked empty cells, repeat decoration, link filtering and manifest metadata. Five EDS test executions passed. No authorized Adobe content source or live preview. Next extend CI for upgrade, accessibility, and two-process tests.

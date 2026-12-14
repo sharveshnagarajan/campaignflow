@@ -31,9 +31,27 @@ def transform(blocks):
 
 @router.get("/api/v1/organizations/{org_id}/campaigns/{item_id}/eds",response_class=HTMLResponse)
 def export(org_id:int,item_id:int,record:Session=Depends(current_session),session:DBSession=Depends(db)):
+    snapshot = published(session, record, org_id, item_id)
+    return HTMLResponse(transform(json.loads(snapshot.blocks)),headers={"Cache-Control":"no-store","Content-Disposition":"attachment; filename=campaign.plain.html","Content-Security-Policy":"default-src 'none'"})
+
+
+def published(session, record, org_id, item_id):
     require_role(session,record.user_id,org_id,READ)
     campaign=scoped(session,Campaign,org_id,item_id)
     snapshot=session.get(Publication,item_id)
     if campaign.status!="published" or snapshot is None:
         raise HTTPException(409,"Publish campaign before exporting")
-    return HTMLResponse(transform(json.loads(snapshot.blocks)),headers={"Cache-Control":"no-store","Content-Disposition":"attachment; filename=campaign.plain.html","Content-Security-Policy":"default-src 'none'"})
+    return snapshot
+
+
+@router.get("/api/v1/organizations/{org_id}/campaigns/{item_id}/eds/manifest")
+def manifest(org_id: int, item_id: int, record: Session = Depends(current_session),
+             session: DBSession = Depends(db)):
+    snapshot = published(session, record, org_id, item_id)
+    blocks = [Block.model_validate(raw) for raw in json.loads(snapshot.blocks)]
+    return {"revision": snapshot.version, "title": snapshot.title,
+            "assets": [{"position": n, "asset": block.asset_id, "alternative": block.text,
+                        "download": f"/api/v1/organizations/{org_id}/assets/{block.asset_id}"}
+                       for n, block in enumerate(blocks, 1) if block.type == "image"],
+            "needs_enquiry_integration": any(b.type == "enquiry" for b in blocks),
+            "order": [b.type for b in blocks]}

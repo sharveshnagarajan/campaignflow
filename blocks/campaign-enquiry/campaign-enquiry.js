@@ -1,5 +1,7 @@
 export default function decorate(block) {
-  block.setAttribute('role', 'region');
-  const heading = block.querySelector('h2');
-  if (heading) block.setAttribute('aria-label', heading.textContent);
+  const title = block.querySelector('h2, h3')?.textContent.trim();
+  if (title) {
+    block.setAttribute('role', 'region');
+    block.setAttribute('aria-label', title);
+  }
 }

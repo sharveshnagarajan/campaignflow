@@ -200,6 +200,7 @@ async function campaignPage(editor, manager, reviewer) {
       link.href = `/p/${$('org').selectedOptions[0].dataset.slug}/${campaign.slug}`;
       link.textContent = 'View published page'; link.target = '_blank'; link.rel = 'noopener';
       row.append(link);
+      action(row, 'Asset manifest', () => download(`${path}/eds/manifest`, 'assets.json'));
       action(row, 'Export EDS HTML', () => download(`${path}/eds`, 'campaign.plain.html'));
     }
     if (manager && campaign.status === 'draft') action(row, 'Delete', async () => { if (await ask('Delete this draft?')) { await api(path, 'DELETE'); await refresh(); } });

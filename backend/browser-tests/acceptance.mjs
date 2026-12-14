@@ -123,6 +123,10 @@ try {
  await capture('workspace');
  await click('#job-list button','Cancel task');
  await send('Browser.setDownloadBehavior',{behavior:'allow',downloadPath:dir});
+ await click('#campaign-list button','Asset manifest');
+ const manifest=JSON.parse(await wait(()=>readFile(join(dir,'assets.json'),'utf8')));
+ assert.equal(manifest.assets[0].alternative,'Test image');
+ assert.equal(manifest.needs_enquiry_integration,true);
  await click('#campaign-list button','Export EDS HTML');
  const exported=await wait(()=>readFile(join(dir,'campaign.plain.html'),'utf8'));
  const decorated=await js(`(async()=>{
@@ -198,6 +202,16 @@ try {
  assert.equal(await js("document.querySelector('.campaign-action a').rel"),'noopener noreferrer');
  assert.equal(await js("document.querySelector('.campaign-enquiry').getAttribute('role')"),'region');
  assert.equal(await js(`(async()=>{const image=await import('/blocks/campaign-image/campaign-image.js');const b=document.querySelector('.campaign-image');b.append(document.createElement('img'));image.default(b);return b.querySelector('img').loading})()`),'lazy');
+ assert.equal(await js(`(async()=>{
+   for(const name of ['action','image','enquiry','banner']){
+     const mod=await import('/blocks/campaign-'+name+'/campaign-'+name+'.js');
+     const empty=document.createElement('div');mod.default(empty);mod.default(empty);
+     if(name==='action'){
+       const a=document.createElement('a');a.href='http://example.test';a.textContent='Link';
+       empty.append(a);mod.default(empty);if(a.hasAttribute('href'))return false;
+     }
+   }return true;
+ })()`),true);
  console.log('PASS: verification, recovery, all four local EDS decorators');
  console.log('PASS: real Chrome registration, login, organization, brand/campaign create and edit, review, return, logout, tenant UI isolation, mobile overflow');
 } finally {ws?.close();for(const p of children)p.kill();await sleep(1000);await rm(dir,{recursive:true,force:true});}

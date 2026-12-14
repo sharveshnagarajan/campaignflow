@@ -74,6 +74,8 @@ def change(org_id:int,lead_id:int,payload:LeadStatus,record:Session=Depends(curr
     require_role(session,record.user_id,org_id,MANAGE)
     row=session.scalar(query(org_id).where(Lead.id==lead_id))
     if row is None: raise HTTPException(404,"Lead not found")
+    from backend.auth import audit
+    audit(session,record.user_id,org_id,"lead_status_changed")
     row.status=payload.status
     save(session)
     return data(row)
@@ -83,6 +85,8 @@ def remove(org_id:int,lead_id:int,record:Session=Depends(current_session),sessio
     require_role(session,record.user_id,org_id,MANAGE)
     row=session.scalar(query(org_id).where(Lead.id==lead_id))
     if row is None: raise HTTPException(404,"Lead not found")
+    from backend.auth import audit
+    audit(session,record.user_id,org_id,"lead_deleted")
     session.delete(row)
     save(session)
 
@@ -99,3 +103,14 @@ def export(org_id:int,record:Session=Depends(current_session),session:DBSession=
     for row in session.scalars(query(org_id).order_by(Lead.id).limit(10000)):
         writer.writerow([safe(v) for v in data(row).values()])
     return Response(stream.getvalue(),media_type="text/csv",headers={"Content-Disposition":"attachment; filename=leads.csv","Cache-Control":"no-store"})
+
+@router.delete("/api/v1/organizations/{org_id}/leads/retention/purge")
+def purge(org_id:int,days:int=365,record:Session=Depends(current_session),session:DBSession=Depends(db)):
+    from backend.auth import audit
+    require_role(session,record.user_id,org_id,{"owner"})
+    if not 30<=days<=3650: raise HTTPException(422,"Retention must be 30 to 3650 days")
+    rows=list(session.scalars(query(org_id).where(Lead.created<int(time.time())-days*86400)))
+    for row in rows: session.delete(row)
+    audit(session,record.user_id,org_id,"lead_retention_purge")
+    save(session)
+    return {"deleted":len(rows)}

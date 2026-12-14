@@ -25,7 +25,7 @@ async function api(path, method = 'GET', data = undefined) {
 }
 function reset() {
   token = ''; org = ''; role = ''; closeBuilder();
-  $('auth').hidden = false; $('workspace').hidden = true; $('logout').hidden = true;
+  $('auth').hidden = false; $('workspace').hidden = true; $('logout').hidden = true; $('revoke-all').hidden = true; $('security').hidden = true; $('member-list').replaceChildren(); $('audit-list').replaceChildren();
   clearImages(); assets = []; $('media-list').replaceChildren(); $('media').hidden = true;
   metrics = []; $('analytics-report').replaceChildren(); $('analytics-filter').replaceChildren(); $('analytics').hidden = true;
   $('lead-list').replaceChildren(); $('leads').hidden = true;
@@ -70,6 +70,9 @@ async function refresh() {
   if (org && manager) await loadLeads();
   metrics = []; $('analytics-report').replaceChildren(); $('analytics-filter').replaceChildren(); $('analytics').hidden = !org || !manager;
   if (org && manager) await loadAnalytics();
+  $('security').hidden = !org || role !== 'owner';
+  $('member-list').replaceChildren(); $('audit-list').replaceChildren();
+  if (org && role === 'owner') await loadSecurity();
   $('brand').hidden = !org || !manager; $('campaign').hidden = !org || !editor;
   if (!org) { item($('brand-list'), 'Create an organization to begin.'); return; }
   const [brands, campaigns] = await Promise.all([api(`${base()}/brands`), api(`${base()}/campaigns`)]);
@@ -136,7 +139,7 @@ async function signIn(register) {
   if (register) await api('/auth/register', 'POST', data);
   const result = await api('/auth/login', 'POST', data);
   token = result.access_token; form.reset();
-  $('auth').hidden = true; $('workspace').hidden = false; $('logout').hidden = false;
+  $('auth').hidden = true; $('workspace').hidden = false; $('logout').hidden = false; $('revoke-all').hidden = false;
   await organizations();
 }
 $('login').addEventListener('submit', (e) => { e.preventDefault(); run(() => signIn(false)); });
@@ -154,12 +157,12 @@ let saved = '[]';
 function dirty() { return JSON.stringify(blocks) !== saved; }
 function closeBuilder() {
   contentPath = ''; version = 0; blocks = []; saved = '[]';
-  $('builder').hidden = true; document.querySelectorAll('#workspace aside, #brands, #campaigns, #leads, #media').forEach((el) => { el.inert = false; }); $('blocks').replaceChildren(); $('preview').replaceChildren();
+  $('builder').hidden = true; document.querySelectorAll('#workspace aside, #brands, #campaigns, #leads, #media, #security').forEach((el) => { el.inert = false; }); $('blocks').replaceChildren(); $('preview').replaceChildren();
 }
 async function openBuilder(path, title) {
   const data = await api(`${path}/content`);
   contentPath = `${path}/content`; version = data.version; blocks = data.blocks; saved = JSON.stringify(blocks); await loadHistory();
-  $('builder-title').textContent = title; $('builder').hidden = false; document.querySelectorAll('#workspace aside, #brands, #campaigns, #leads, #media').forEach((el) => { el.inert = true; }); renderBlocks();
+  $('builder-title').textContent = title; $('builder').hidden = false; document.querySelectorAll('#workspace aside, #brands, #campaigns, #leads, #media, #security').forEach((el) => { el.inert = true; }); renderBlocks();
 }
 function preview() {
   $('preview').replaceChildren();
@@ -297,3 +300,36 @@ async function loadAnalytics() {
   renderAnalytics();
 }
 $('analytics-filter').addEventListener('change', renderAnalytics);
+
+async function loadSecurity() {
+  $('member-list').replaceChildren(); $('audit-list').replaceChildren();
+  const members = await api(`${base()}/members`);
+  members.forEach((m) => {
+    const row = item($('member-list'), `${m.email} · ${m.role}`);
+    if (m.role !== 'owner') {
+      action(row, 'Remove member', async () => {
+        if (window.confirm('Remove access?')) { await api(`${base()}/members/${m.user_id}`, 'DELETE'); await loadSecurity(); }
+      });
+    }
+  });
+  const events = await api(`${base()}/audit`);
+  events.forEach((e) => item($('audit-list'), `${e.action} · ${new Date(e.created * 1000).toLocaleString()}`));
+}
+$('member-form').addEventListener('submit', (event) => {
+  event.preventDefault();
+  run(async () => {
+    await api(`${base()}/members`, 'PUT', Object.fromEntries(new FormData(event.target)));
+    event.target.reset(); await loadSecurity();
+  });
+});
+$('revoke-all').addEventListener('click', () => run(async () => {
+  if (window.confirm('Sign out every session and discard unsaved edits?')) {
+    await api('/auth/revoke-all', 'POST'); reset();
+  }
+}));
+$('purge-leads').addEventListener('click', () => run(async () => {
+  if (window.confirm('Permanently delete older enquiries?')) {
+    await api(`${base()}/leads/retention/purge?days=${encodeURIComponent($('retention-days').value)}`, 'DELETE');
+    await refresh();
+  }
+}));

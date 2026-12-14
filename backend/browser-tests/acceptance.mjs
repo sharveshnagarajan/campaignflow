@@ -103,9 +103,15 @@ try {
  await click('#logout','Sign out');
  await fill('#login',account);
  assert.match(await js("document.querySelector('#campaign-list').textContent"),/Winter/);
+ await fill('#member-form',{email:'beta@example.test',role:'viewer'});
+ assert.match(await js("document.querySelector('#member-list').textContent"),/beta@example.test/);
+ assert.match(await js("document.querySelector('#audit-list').textContent"),/member_role_changed/);
+ await click('#member-list button','Remove member');
+ assert.doesNotMatch(await js("document.querySelector('#member-list').textContent"),/beta@example.test/);
+ await click('#purge-leads','Delete older enquiries');
  await send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
  assert.equal(await js('document.documentElement.scrollWidth <= innerWidth'),true);
- await click('#logout','Sign out');
+ await click('#revoke-all','Sign out all sessions');
  assert.equal(await js("document.querySelector('#workspace').hidden"),true);
  console.log('PASS: real Chrome registration, login, organization, brand/campaign create and edit, review, return, logout, tenant UI isolation, mobile overflow');
 } finally {ws?.close();for(const p of children)p.kill();await sleep(1000);await rm(dir,{recursive:true,force:true});}

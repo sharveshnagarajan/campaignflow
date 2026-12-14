@@ -31,3 +31,5 @@ Next: runtime selection, CI and database foundation. No paid resources authorize
 2026-12-14: previous CI passed; EDS-style published snapshot export, three custom blocks, local fixture and document-authoring mapping added. Hosted Adobe preview and actual authoring round trip pending.
 
 2026-12-14: authentication throttling, session revocation, owner membership API, audit migration 0008 and security headers implemented. 41 backend executions and Chrome regression passed.
+
+2026-12-14: security dashboard, manual lead retention, lead audit events, SQLite recovery and concurrent throttle tests; 44 backend executions and extended Chrome passed. Six moderate npm development findings remain.

@@ -1,3 +1,5 @@
+> Historical v1 reference. For v2 follow [current setup](../README.md) and [operations](../deploy/V2_OPERATIONS.md).
+
 # Local API foundation
 From repository root:
 ```sh

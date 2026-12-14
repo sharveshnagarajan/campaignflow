@@ -55,3 +55,9 @@ Phase 6 commit e1e9485 passed Build 49350882229, Local release 49350881540 and D
 ### Phase 7 checkpoint
 
 71 successful backend executions across 44 distinct methods. Added migration fixture preserving v1 user and membership, chunked auth cap, permission checks and two-process integration. SQLite accepted 6/10 shared quota attempts and ran the due retention job once. Local axe-core 4.10.3 returned zero violations on four tested states. Bandit medium/high check passed. CI now runs axe, Gitleaks, pip-audit, npm audit and Bandit. Next check remote conclusions and prepare documentation, repeatable demo and RC.
+
+Phase 7 commit 81f01b3 passed Build 49353124415, Local release 49353124498 and Compose 49353124423. Job 151879537712 verified both processes, Gitleaks, Python advisory scan, 71 executions and 0.757 s restore pipeline. No phase equates these checks with production assurance.
+
+### Phase 8 checkpoint
+
+Added fictional seed and demo, ER and service diagrams, security, privacy, moderation, API, user, recovery and operations guidance, release notes, walkthrough and transparent portfolio wording. Demo self-check exercised 19 requests for published pages and three enquiries. Next run CI and create release/v2.0.0-local with consistent candidate identifiers and the final evidence report.

@@ -1,3 +1,5 @@
+> Historical v1 reference. For v2 follow [current setup](../../README.md) and [operations](../../deploy/V2_OPERATIONS.md).
+
 # Proposed architecture
 ## ADR-001: modular monolith
 Use a Python HTTP API and relational database with a same-origin dashboard and standalone public renderer. Preserve existing Adobe blocks separately. Avoid microservices until justified by measured load.

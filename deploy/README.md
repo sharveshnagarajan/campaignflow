@@ -1,3 +1,5 @@
+> Historical v1 reference. For v2 follow [current setup](../README.md) and [operations](../deploy/V2_OPERATIONS.md).
+
 # Deployment preparation (not production approved)
 Build from repository root: docker build -f deploy/Dockerfile -t campaignflow:local .
 Use DATABASE_URL to configure SQLAlchemy. PostgreSQL requires a compatible psycopg driver, a provisioned database and migration verification; the Compose configuration has passed isolated GitHub Actions validation.

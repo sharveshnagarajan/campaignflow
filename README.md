@@ -1,55 +1,51 @@
-# CampaignFlow 1.0.0
+# CampaignFlow 2.0.0-rc.1
 
-[Local release report](docs/product/FINAL_PROJECT_REPORT.md) · [Identity, retention and Compose](deploy/README.md)
+Local evaluation candidate for a multi-tenant campaign workspace. Use only fictional data and loopback services. The application includes approval snapshots, scoped moderation, consent receipts, durable scheduling, notifications, optional local writing assistance and EDS-compatible downloads.
 
-A local-first, multi-tenant marketing campaign management prototype built on Adobe Edge Delivery Services boilerplate with a standalone FastAPI workspace.
+[User and API guide](docs/product/V2_GUIDE.md) · [Operations](deploy/V2_OPERATIONS.md) · [Architecture](docs/architecture/V2.md) · [Demo](docs/portfolio/V2_DEMO.md) · [Security](SECURITY.md) · [Tracker](docs/product/V2_DEVELOPMENT_TRACKER.md)
 
-## Features
+![CampaignFlow dashboard with fictional activity](docs/portfolio/screenshots/v2-analytics.png)
 
-- Organization-scoped brands, campaigns and role-based access
-- Landing-page block editor, revision history and quality checks
-- Review, approval, publication and enquiry collection
-- Media library, aggregate analytics and administrative audit events
-- Experimental EDS markup export and custom blocks
+## Fresh local installation
 
-## Application screenshots
-
-Captured from the actual local Chrome acceptance workflow using fictional test data.
-
-![Campaign workspace](docs/portfolio/screenshots/workspace.png)
-
-![Content editor](docs/portfolio/screenshots/editor.png)
-
-![Analytics](docs/portfolio/screenshots/analytics.png)
-
-## Run locally
-
-Use Python 3.13 and Node 24. For browser acceptance, install Chrome and set CHROME to its executable path outside macOS. From the repository root run
+Use a clean checkout, Python 3.13, Node 24 and a POSIX shell. Keep all v1 data separate.
 
 ```sh
 npm ci
 python3 -m venv .venv
 source .venv/bin/activate
-pip install -r backend/requirements.txt
-alembic -c backend/alembic.ini upgrade head
-uvicorn backend.app:app --host 127.0.0.1 --port 8001
+python -m pip install -r backend/requirements.txt
+python -m pip check
+python -m backend.demo --check
+python -m backend.demo
 ```
 
-Open http://127.0.0.1:8001/workspace/ and use fictional data only.
+Open http://127.0.0.1:18767/workspace/ with owner@example.test or review@example.test and the password you supplied. Stop with Ctrl-C. This demonstration is temporary.
+
+## Persistent development
+
+Use a fresh file path and activate the same environment in the worker terminal. Do not start the persistent installation against the original demo.
+
+```sh
+export DATABASE_URL=sqlite:///./campaignflow-v2.sqlite3
+export CF_LIMIT_MODE=database
+alembic -c backend/alembic.ini upgrade head
+uvicorn backend.app:app --host 127.0.0.1 --port 18001 --no-proxy-headers --no-access-log
+```
+
+Open http://127.0.0.1:18001/workspace/. Run `python -m backend.worker` with the same environment for scheduled operations. See [operations](deploy/V2_OPERATIONS.md) for Compose, certificates and the backup drill. The development server uses bearer sessions unless cookie mode is explicitly configured.
 
 ## Verification
 
 ```sh
 npm run lint
+npx --no-install stylelint demo/demo.css backend/dashboard/workspace.css backend/dashboard/public.css
 python -m unittest discover -s backend/tests
+python tools/check_secrets.py
 node backend/browser-tests/acceptance.mjs
 ```
 
-See [demo workflow and interview notes](docs/portfolio/DEMO.md), [architecture](docs/architecture/architecture.md), and [EDS integration](docs/architecture/eds.md).
-
-## Scope and limitations
-
-Use fictional data on loopback. The default workspace uses bearer sessions. The Chrome suite tests verification and recovery with isolated test mail. Cookie sessions require HTTPS and an exact configured origin. GitHub Actions exercises PostgreSQL application requests separately from Compose startup. EDS export produces local HTML with authoring placeholders. Production mail, hosted staging and live Adobe authoring are outside this release.
+Chrome acceptance requires a local Chrome executable. Set CHROME on platforms where the macOS application path does not apply. The [EDS guide](docs/architecture/eds.md) covers local authoring placeholders. Hosted staging, production email, model availability and live Adobe authoring are outside the verified local setup. See [v1 evidence](docs/product/FINAL_PROJECT_REPORT.md) for the preserved baseline.
 
 ## Attribution
 

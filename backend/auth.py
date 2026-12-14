@@ -95,3 +95,8 @@ def get_org(org_id: int, record: Session = Depends(current_session), session: DB
     membership = require_role(session, record.user_id, org_id, {"owner", "admin", "author", "viewer"})
     org = session.get(Organization, org_id)
     return {"id": org.id, "name": org.name, "role": membership.role}
+
+@router.get("/organizations")
+def list_organizations(record: Session = Depends(current_session), session: DBSession = Depends(db)):
+    rows = session.execute(select(Organization, Membership.role).join(Membership, Membership.organization_id == Organization.id).where(Membership.user_id == record.user_id).order_by(Organization.id))
+    return [{"id": org.id, "name": org.name, "slug": org.slug, "role": role} for org, role in rows]

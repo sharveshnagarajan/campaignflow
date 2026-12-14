@@ -1,0 +1,34 @@
+import io
+from PIL import Image
+import test_auth
+
+class MediaTests(test_auth.AuthTests):
+    def test_media_lifecycle(self):
+        a=self.account("a@example.test")
+        b=self.account("b@example.test")
+        org=self.client.post("/api/v1/organizations",headers=a,json={"name":"Alpha","slug":"alpha"}).json()["id"]
+        base=f"/api/v1/organizations/{org}"
+        path=base+"/assets"
+        out=io.BytesIO()
+        Image.new("RGB",(2000,100),"red").save(out,format="PNG")
+        self.assertEqual(self.client.post(path,headers=a,content=b"not image").status_code,422)
+        result=self.client.post(path,headers=a,content=out.getvalue())
+        self.assertEqual(result.status_code,201)
+        aid=result.json()["id"]
+        private=path+"/"+str(aid)
+        self.assertEqual(self.client.get(private,headers=b).status_code,403)
+        image=self.client.get(private,headers=a)
+        self.assertEqual(Image.open(io.BytesIO(image.content)).size,(1600,80))
+        brand=self.client.post(base+"/brands",headers=a,json={"name":"North"}).json()["id"]
+        c=base+"/campaigns/"+str(self.client.post(base+"/campaigns",headers=a,json={"brand_id":brand,"slug":"summer","title":"Summer"}).json()["id"])
+        blocks=[{"type":"hero","text":"Hello"},{"type":"text","text":"Description"},{"type":"cta","text":"Explore","url":"https://example.test"},{"type":"image","text":"Red banner","asset_id":aid}]
+        self.assertEqual(self.client.put(c+"/content",headers=a,json={"version":0,"blocks":blocks}).status_code,200)
+        self.assertEqual(self.client.delete(private,headers=a).status_code,409)
+        public=f"/p/alpha/summer/assets/{aid}"
+        self.assertEqual(self.client.get(public).status_code,404)
+        for status in ("in_review","approved","published"):
+            self.assertEqual(self.client.post(c+"/transition",headers=a,json={"status":status}).status_code,200)
+        self.assertEqual(self.client.get(public).status_code,200)
+        self.assertIn('alt="Red banner"',self.client.get("/p/alpha/summer").text)
+        self.assertEqual(self.client.post(c+"/transition",headers=a,json={"status":"draft"}).status_code,200)
+        self.assertEqual(self.client.get(public).status_code,404)

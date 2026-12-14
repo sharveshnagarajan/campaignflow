@@ -14,12 +14,18 @@ router = APIRouter(prefix="/api/v1/organizations/{org_id}/campaigns/{item_id}/co
 
 class Block(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    type: Literal["hero", "heading", "text", "cta", "enquiry"]
+    type: Literal["hero", "heading", "text", "cta", "enquiry", "image"]
     text: str = Field(min_length=1, max_length=2000)
+    asset_id: int | None = Field(default=None, gt=0)
     url: str = Field(default="", max_length=2048)
 
     @model_validator(mode="after")
     def validate_url(self):
+        if self.type == "image":
+            if not self.asset_id or not self.text.strip():
+                raise ValueError("Image requires asset and alternative text")
+        elif self.asset_id is not None:
+            raise ValueError("Asset only allowed for image")
         if self.type == "cta":
             try:
                 u = urlsplit(self.url)
@@ -52,6 +58,10 @@ def read_content(org_id: int, item_id: int, record: Session = Depends(current_se
 @router.put("")
 def write_content(org_id: int, item_id: int, data: DraftContent, record: Session = Depends(current_session), session: DBSession = Depends(db)):
     require_role(session, record.user_id, org_id, EDIT)
+    from backend.media import lock_org, asset
+    lock_org(session, org_id)
+    for block in data.blocks:
+        if block.asset_id: asset(session, org_id, block.asset_id)
     item = lock_campaign(session, org_id, item_id)
     if item.status != "draft":
         raise HTTPException(409, "Only drafts can be edited")

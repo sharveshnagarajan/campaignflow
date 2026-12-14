@@ -40,3 +40,6 @@ app.include_router(public_router)
 
 from backend.leads import router as leads_router
 app.include_router(leads_router)
+
+from backend.media import router as media_router
+app.include_router(media_router)

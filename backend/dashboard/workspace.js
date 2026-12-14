@@ -5,6 +5,7 @@ let token = '';
 let org = '';
 let role = '';
 let busy = false;
+let assets = [];
 const notice = (message) => { $('notice').textContent = message; };
 async function api(path, method = 'GET', data = undefined) {
   const response = await fetch(`/api/v1${path}`, {
@@ -22,6 +23,7 @@ async function api(path, method = 'GET', data = undefined) {
 function reset() {
   token = ''; org = ''; role = ''; closeBuilder();
   $('auth').hidden = false; $('workspace').hidden = true; $('logout').hidden = true;
+  assets = []; $('media-list').replaceChildren(); $('media').hidden = true;
   $('lead-list').replaceChildren(); $('leads').hidden = true;
   $('org').replaceChildren(); $('brand-list').replaceChildren(); $('campaign-list').replaceChildren();
 }
@@ -58,6 +60,8 @@ async function refresh() {
   const manager = ['owner', 'admin'].includes(role);
   const editor = manager || role === 'author';
   const reviewer = manager || role === 'reviewer';
+  assets = []; $('media-list').replaceChildren(); $('media').hidden = !org || !editor;
+  if (org && editor) await loadMedia();
   $('lead-list').replaceChildren(); $('leads').hidden = !org || !manager;
   if (org && manager) await loadLeads();
   $('brand').hidden = !org || !manager; $('campaign').hidden = !org || !editor;
@@ -134,12 +138,12 @@ let saved = '[]';
 function dirty() { return JSON.stringify(blocks) !== saved; }
 function closeBuilder() {
   contentPath = ''; version = 0; blocks = []; saved = '[]';
-  $('builder').hidden = true; document.querySelectorAll('#workspace aside, #brands, #campaigns, #leads').forEach((el) => { el.inert = false; }); $('blocks').replaceChildren(); $('preview').replaceChildren();
+  $('builder').hidden = true; document.querySelectorAll('#workspace aside, #brands, #campaigns, #leads, #media').forEach((el) => { el.inert = false; }); $('blocks').replaceChildren(); $('preview').replaceChildren();
 }
 async function openBuilder(path, title) {
   const data = await api(`${path}/content`);
   contentPath = `${path}/content`; version = data.version; blocks = data.blocks; saved = JSON.stringify(blocks); await loadHistory();
-  $('builder-title').textContent = title; $('builder').hidden = false; document.querySelectorAll('#workspace aside, #brands, #campaigns, #leads').forEach((el) => { el.inert = true; }); renderBlocks();
+  $('builder-title').textContent = title; $('builder').hidden = false; document.querySelectorAll('#workspace aside, #brands, #campaigns, #leads, #media').forEach((el) => { el.inert = true; }); renderBlocks();
 }
 function preview() {
   $('preview').replaceChildren();
@@ -160,6 +164,15 @@ function renderBlocks() {
     input.value = block.text; input.maxLength = 2000;
     input.addEventListener('input', () => { block.text = input.value; preview(); });
     label.append(input); row.append(label);
+    if (block.type === 'image') {
+      const select = document.createElement('select');
+      select.setAttribute('aria-label', 'Image asset');
+      select.append(option('', 'Choose image'));
+      assets.forEach((a) => select.append(option(a.id, a.name)));
+      select.value = block.asset_id || '';
+      select.addEventListener('change', () => { block.asset_id = Number(select.value) || null; });
+      row.append(select);
+    }
     if (block.type === 'cta') {
       const url = document.createElement('input'); url.type = 'url'; url.value = block.url; url.setAttribute('aria-label', 'CTA HTTPS URL');
       url.addEventListener('input', () => { block.url = url.value; }); row.append(url);
@@ -219,4 +232,24 @@ $('export-leads').addEventListener('click', () => run(async () => {
   const url = URL.createObjectURL(await response.blob());
   const link = document.createElement('a'); link.href = url; link.download = 'leads.csv'; link.click();
   URL.revokeObjectURL(url);
+}));
+
+async function loadMedia() {
+  assets = await api(`${base()}/assets`);
+  $('media-list').replaceChildren();
+  assets.forEach((a) => {
+    const row = item($('media-list'), a.name);
+    if (['owner', 'admin'].includes(role)) {
+      action(row, 'Delete asset', async () => {
+        if (window.confirm('Delete this asset?')) { await api(`${base()}/assets/${a.id}`, 'DELETE'); await loadMedia(); }
+      });
+    }
+  });
+}
+$('upload-media').addEventListener('click', () => run(async () => {
+  const file = $('media-file').files[0];
+  if (!file) throw new Error('Choose an image');
+  const response = await fetch(`/api/v1${base()}/assets?name=${encodeURIComponent(file.name)}`, { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: file });
+  if (!response.ok) throw new Error('Image upload rejected');
+  $('media-file').value = ''; await loadMedia();
 }));

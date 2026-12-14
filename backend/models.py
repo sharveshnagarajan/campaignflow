@@ -70,3 +70,10 @@ class Lead(Base):
     message: Mapped[str] = mapped_column(String(2000))
     status: Mapped[str] = mapped_column(String(20), default="new")
     created: Mapped[int]
+
+class Asset(Base):
+    __tablename__ = "assets"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    organization_id: Mapped[int] = mapped_column(ForeignKey("organizations.id"), index=True)
+    name: Mapped[str] = mapped_column(String(120))
+    content: Mapped[bytes]

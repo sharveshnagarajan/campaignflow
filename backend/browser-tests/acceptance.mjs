@@ -33,6 +33,9 @@ try {
  await fill('#login',account,'#register');
  assert.equal(await js("document.querySelector('#workspace').hidden"),false);
  await fill('#organization',{name:'Alpha',slug:'alpha'});
+ await js("(()=>{const canvas=document.createElement('canvas');canvas.width=20;canvas.height=20;const transfer=new DataTransfer();const bytes=Uint8Array.from(atob(canvas.toDataURL().split(',')[1]),c=>c.charCodeAt(0));transfer.items.add(new File([bytes],'test.png',{type:'image/png'}));document.querySelector('#media-file').files=transfer.files;})()");
+ await click('#upload-media','Upload image');
+ assert.match(await js("document.querySelector('#media-list').textContent"),/test.png/);
  await fill('#brand',{name:'North'});
  await fill('#campaign',{brand_id:'1',title:'Summer',slug:'summer'});
  assert.match(await js("document.querySelector('#campaign-list').textContent"),/Summer/);
@@ -59,6 +62,9 @@ try {
  await js("document.querySelector('#block-type').value='enquiry'");
  await click('#add-block','Add block');
  await js("document.querySelectorAll('#blocks textarea')[3].value='Contact us';document.querySelectorAll('#blocks textarea')[3].dispatchEvent(new Event('input'))");
+ await js("document.querySelector('#block-type').value='image'");
+ await click('#add-block','Add block');
+ await js("document.querySelectorAll('#blocks textarea')[4].value='Test image';document.querySelectorAll('#blocks textarea')[4].dispatchEvent(new Event('input'));var s=document.querySelector('#blocks select');s.value='1';s.dispatchEvent(new Event('change'))");
  await click('#save-content','Save content');
  await click('#quality-report','Check saved quality');
  assert.match(await js("document.querySelector('#findings').textContent"),/Ready for review/);
@@ -75,6 +81,7 @@ try {
  const published=await fetch(publicUrl);
  assert.equal(published.status,200);
  assert.match(await published.text(),/&lt;img/);
+ assert.equal((await fetch(publicUrl+'/assets/1')).status,200);
  await js(`fetch('${publicUrl}/enquiry',{method:'POST',body:new URLSearchParams({name:'Test Customer',email:'customer@example.test',message:'Interested',consent:'yes'})}).then(r=>r.status)`).then(status=>assert.equal(status,200));
  await click('#campaign-list button','Unpublish');
  assert.match(await js("document.querySelector('#lead-list').textContent"),/Test Customer/);

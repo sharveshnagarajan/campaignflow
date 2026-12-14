@@ -22,6 +22,7 @@ async function api(path, method = 'GET', data = undefined) {
 function reset() {
   token = ''; org = ''; role = ''; closeBuilder();
   $('auth').hidden = false; $('workspace').hidden = true; $('logout').hidden = true;
+  $('lead-list').replaceChildren(); $('leads').hidden = true;
   $('org').replaceChildren(); $('brand-list').replaceChildren(); $('campaign-list').replaceChildren();
 }
 async function run(task) {
@@ -57,6 +58,8 @@ async function refresh() {
   const manager = ['owner', 'admin'].includes(role);
   const editor = manager || role === 'author';
   const reviewer = manager || role === 'reviewer';
+  $('lead-list').replaceChildren(); $('leads').hidden = !org || !manager;
+  if (org && manager) await loadLeads();
   $('brand').hidden = !org || !manager; $('campaign').hidden = !org || !editor;
   if (!org) { item($('brand-list'), 'Create an organization to begin.'); return; }
   const [brands, campaigns] = await Promise.all([api(`${base()}/brands`), api(`${base()}/campaigns`)]);
@@ -131,12 +134,12 @@ let saved = '[]';
 function dirty() { return JSON.stringify(blocks) !== saved; }
 function closeBuilder() {
   contentPath = ''; version = 0; blocks = []; saved = '[]';
-  $('builder').hidden = true; document.querySelectorAll('#workspace aside, #brands, #campaigns').forEach((el) => { el.inert = false; }); $('blocks').replaceChildren(); $('preview').replaceChildren();
+  $('builder').hidden = true; document.querySelectorAll('#workspace aside, #brands, #campaigns, #leads').forEach((el) => { el.inert = false; }); $('blocks').replaceChildren(); $('preview').replaceChildren();
 }
 async function openBuilder(path, title) {
   const data = await api(`${path}/content`);
   contentPath = `${path}/content`; version = data.version; blocks = data.blocks; saved = JSON.stringify(blocks); await loadHistory();
-  $('builder-title').textContent = title; $('builder').hidden = false; document.querySelectorAll('#workspace aside, #brands, #campaigns').forEach((el) => { el.inert = true; }); renderBlocks();
+  $('builder-title').textContent = title; $('builder').hidden = false; document.querySelectorAll('#workspace aside, #brands, #campaigns, #leads').forEach((el) => { el.inert = true; }); renderBlocks();
 }
 function preview() {
   $('preview').replaceChildren();
@@ -194,4 +197,26 @@ $('restore-content').addEventListener('click', () => run(async () => {
   const data = await api(`${contentPath}/restore`, 'POST', { version, source: Number($('history').value) });
   version = data.version; blocks = data.blocks; saved = JSON.stringify(blocks);
   renderBlocks(); await loadHistory();
+}));
+
+async function loadLeads() {
+  const rows = await api(`${base()}/leads`);
+  $('lead-list').replaceChildren();
+  if (!rows.length) item($('lead-list'), 'No enquiries yet.');
+  rows.forEach((lead) => {
+    const row = item($('lead-list'), `${lead.name} · ${lead.email} · ${lead.message} · ${lead.status}`);
+    const select = document.createElement('select');
+    select.setAttribute('aria-label', 'Lead status');
+    ['new', 'contacted', 'qualified', 'closed'].forEach((status) => select.append(option(status, status)));
+    select.value = lead.status; row.append(select);
+    action(row, 'Update lead', async () => { await api(`${base()}/leads/${lead.id}`, 'PUT', { status: select.value }); await loadLeads(); });
+    action(row, 'Delete lead', async () => { if (window.confirm('Permanently delete this enquiry?')) { await api(`${base()}/leads/${lead.id}`, 'DELETE'); await loadLeads(); } });
+  });
+}
+$('export-leads').addEventListener('click', () => run(async () => {
+  const response = await fetch(`/api/v1${base()}/leads.csv`, { headers: { Authorization: `Bearer ${token}` } });
+  if (!response.ok) throw new Error('Export failed');
+  const url = URL.createObjectURL(await response.blob());
+  const link = document.createElement('a'); link.href = url; link.download = 'leads.csv'; link.click();
+  URL.revokeObjectURL(url);
 }));

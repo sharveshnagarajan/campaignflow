@@ -22,7 +22,9 @@ def page(organization: str, slug: str, session: Session = Depends(db)):
         text = escape(block.text)
         if block.type == "cta":
             parts.append(f'<p><a rel="noopener noreferrer" href="{escape(block.url, quote=True)}">{text}</a></p>')
+        elif block.type == "enquiry":
+            parts.append(f'<section><h2>{text}</h2><form method="post" action="/p/{escape(organization,quote=True)}/{escape(slug,quote=True)}/enquiry"><label>Name<input name="name" required maxlength="120"></label><label>Email<input name="email" type="email" required maxlength="254"></label><label>Message<textarea name="message" required maxlength="2000"></textarea></label><div hidden><label>Website<input name="website" tabindex="-1" autocomplete="off"></label></div><label><input type="checkbox" name="consent" value="yes" required> I agree to share these details with the campaign organization to respond to my enquiry.</label><button>Send enquiry</button></form></section>')
         else:
             tag = {"hero":"h1","heading":"h2","text":"p"}[block.type]
             parts.append(f"<{tag}>{text}</{tag}>")
-    return HTMLResponse('<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+escape(snapshot.title)+'</title><main>'+''.join(parts)+'</main></html>', headers={"Content-Security-Policy":"default-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'", "X-Content-Type-Options":"nosniff","Cache-Control":"no-store","Referrer-Policy":"no-referrer"})
+    return HTMLResponse('<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/workspace/public.css"><title>'+escape(snapshot.title)+'</title><main>'+''.join(parts)+'</main></html>', headers={"Content-Security-Policy":"default-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; style-src 'self'", "X-Content-Type-Options":"nosniff","Cache-Control":"no-store","Referrer-Policy":"no-referrer"})

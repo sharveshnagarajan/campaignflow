@@ -37,3 +37,6 @@ app.include_router(content_router)
 
 from backend.public import router as public_router
 app.include_router(public_router)
+
+from backend.leads import router as leads_router
+app.include_router(leads_router)

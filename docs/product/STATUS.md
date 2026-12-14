@@ -21,3 +21,5 @@ Next: runtime selection, CI and database foundation. No paid resources authorize
 2026-12-14: previous CI passed; saved revision quality report, review gate, history and restore endpoints, dashboard controls and unsaved-change guards added. Backend 19 executions and Chrome acceptance passed.
 
 2026-12-14: previous CI passed; approval snapshot migration, reviewer authorization, locked campaign mutations, local public renderer and dashboard publish/unpublish controls implemented. 23 backend executions and Chrome acceptance passed. Production concurrency and membership provisioning pending.
+
+2026-12-14: previous CI passed; enquiry blocks, lead persistence, owner/admin dashboard, status/delete/export, basic rate limit and honeypot, styled public pages implemented. 27 backend executions and Chrome acceptance passed (browser fetch submission and dashboard status update).

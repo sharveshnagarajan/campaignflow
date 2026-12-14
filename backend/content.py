@@ -14,7 +14,7 @@ router = APIRouter(prefix="/api/v1/organizations/{org_id}/campaigns/{item_id}/co
 
 class Block(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    type: Literal["hero", "heading", "text", "cta"]
+    type: Literal["hero", "heading", "text", "cta", "enquiry"]
     text: str = Field(min_length=1, max_length=2000)
     url: str = Field(default="", max_length=2048)
 

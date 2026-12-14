@@ -56,6 +56,9 @@ try {
  await js("document.querySelector('#block-type').value='cta'");
  await click('#add-block','Add block');
  await js("document.querySelectorAll('#blocks textarea')[2].value='Explore';document.querySelectorAll('#blocks textarea')[2].dispatchEvent(new Event('input'));document.querySelector('#blocks input').value='https://example.test';document.querySelector('#blocks input').dispatchEvent(new Event('input'))");
+ await js("document.querySelector('#block-type').value='enquiry'");
+ await click('#add-block','Add block');
+ await js("document.querySelectorAll('#blocks textarea')[3].value='Contact us';document.querySelectorAll('#blocks textarea')[3].dispatchEvent(new Event('input'))");
  await click('#save-content','Save content');
  await click('#quality-report','Check saved quality');
  assert.match(await js("document.querySelector('#findings').textContent"),/Ready for review/);
@@ -72,7 +75,12 @@ try {
  const published=await fetch(publicUrl);
  assert.equal(published.status,200);
  assert.match(await published.text(),/&lt;img/);
+ await js(`fetch('${publicUrl}/enquiry',{method:'POST',body:new URLSearchParams({name:'Test Customer',email:'customer@example.test',message:'Interested',consent:'yes'})}).then(r=>r.status)`).then(status=>assert.equal(status,200));
  await click('#campaign-list button','Unpublish');
+ assert.match(await js("document.querySelector('#lead-list').textContent"),/Test Customer/);
+ await js("document.querySelector('#lead-list select').value='qualified'");
+ await click('#lead-list button','Update lead');
+ assert.match(await js("document.querySelector('#lead-list').textContent"),/qualified/);
  assert.equal((await fetch(publicUrl)).status,404);
  await click('#logout','Sign out');
  await fill('#login',{email:'beta@example.test',password:account.password},'#register');

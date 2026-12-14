@@ -35,3 +35,5 @@ Next: runtime selection, CI and database foundation. No paid resources authorize
 2026-12-14: security dashboard, manual lead retention, lead audit events, SQLite recovery and concurrent throttle tests; 44 backend executions and extended Chrome passed. Six moderate npm development findings remain.
 
 2026-12-14: deployment Dockerfile draft and retention authorization/boundary tests added. Identity, cookie/CSRF, scheduled retention and PostgreSQL runtime validation pending.
+
+2026-12-14: Identity migration 0009, test outbox, verification, recovery, optional HTTPS cookies and CSRF checks, and per-organization retention command implemented. Local checks passed including 56 backend executions, SQLite migration round trip, lint and Chrome acceptance. No scheduler installed. External delivery, PostgreSQL runtime, hosted staging, monitoring, abuse reporting, Adobe authoring and later enhancements remain unverified or outstanding.

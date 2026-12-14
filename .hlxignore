@@ -9,3 +9,5 @@ sync-block-collection.sh
 
 backend/**
 docs/**
+
+deploy/**

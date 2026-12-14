@@ -77,3 +77,14 @@ class Asset(Base):
     organization_id: Mapped[int] = mapped_column(ForeignKey("organizations.id"), index=True)
     name: Mapped[str] = mapped_column(String(120))
     content: Mapped[bytes]
+
+class BrandLogo(Base):
+    __tablename__ = "brand_logos"
+    brand_id: Mapped[int] = mapped_column(ForeignKey("brands.id", ondelete="CASCADE"), primary_key=True)
+    asset_id: Mapped[int] = mapped_column(ForeignKey("assets.id"))
+
+class CampaignMetric(Base):
+    __tablename__ = "campaign_metrics"
+    campaign_id: Mapped[int] = mapped_column(ForeignKey("campaigns.id", ondelete="CASCADE"), primary_key=True)
+    views: Mapped[int] = mapped_column(default=0)
+    enquiries: Mapped[int] = mapped_column(default=0)

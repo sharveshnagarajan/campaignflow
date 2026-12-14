@@ -43,3 +43,6 @@ app.include_router(leads_router)
 
 from backend.media import router as media_router
 app.include_router(media_router)
+
+from backend.analytics import router as analytics_router
+app.include_router(analytics_router)

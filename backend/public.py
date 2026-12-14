@@ -16,6 +16,13 @@ def page(organization: str, slug: str, session: Session = Depends(db)):
     snapshot = session.scalar(select(Publication).join(Campaign, Campaign.id == Publication.campaign_id).join(Organization, Organization.id == Campaign.organization_id).where(Organization.slug == organization, Campaign.slug == slug, Campaign.status == "published"))
     if snapshot is None:
         raise HTTPException(404, "Page not found")
+    from backend.analytics import increment
+    from backend.catalog import lock_campaign
+    campaign = session.get(Campaign, snapshot.campaign_id)
+    campaign = lock_campaign(session, campaign.organization_id, campaign.id)
+    if campaign.status != "published": raise HTTPException(404, "Page not found")
+    increment(session, campaign, "views")
+    session.commit()
     parts = []
     for raw in json.loads(snapshot.blocks):
         block = Block.model_validate(raw)

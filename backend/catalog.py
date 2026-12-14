@@ -5,7 +5,7 @@ from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session as DBSession
 from backend.auth import current_session, db, require_role
-from backend.models import Brand, Campaign, Session
+from backend.models import Brand, Campaign, Session, BrandLogo
 
 router = APIRouter(prefix="/api/v1/organizations/{org_id}")
 READ = {"owner", "admin", "author", "viewer", "reviewer"}
@@ -47,8 +47,9 @@ def save(session):
         session.rollback()
         raise HTTPException(409, "Resource conflict")
 
-def brand_data(item):
-    return {"id": item.id, "name": item.name}
+def brand_data(item, session):
+    logo = session.get(BrandLogo, item.id)
+    return {"id": item.id, "name": item.name, "logo_id": logo.asset_id if logo else None}
 
 def campaign_data(item):
     return {"id": item.id, "brand_id": item.brand_id, "slug": item.slug, "title": item.title, "status": item.status}
@@ -56,7 +57,7 @@ def campaign_data(item):
 @router.get("/brands")
 def list_brands(org_id: int, offset: int = 0, record: Session = Depends(current_session), session: DBSession = Depends(db)):
     require_role(session, record.user_id, org_id, READ)
-    return [brand_data(x) for x in session.scalars(select(Brand).where(Brand.organization_id == org_id).order_by(Brand.id).offset(max(0, offset)).limit(100))]
+    return [brand_data(x, session) for x in session.scalars(select(Brand).where(Brand.organization_id == org_id).order_by(Brand.id).offset(max(0, offset)).limit(100))]
 
 @router.post("/brands", status_code=201)
 def create_brand(org_id: int, data: BrandInput, record: Session = Depends(current_session), session: DBSession = Depends(db)):
@@ -64,12 +65,12 @@ def create_brand(org_id: int, data: BrandInput, record: Session = Depends(curren
     item = Brand(organization_id=org_id, name=data.name)
     session.add(item)
     save(session)
-    return brand_data(item)
+    return brand_data(item, session)
 
 @router.get("/brands/{item_id}")
 def get_brand(org_id: int, item_id: int, record: Session = Depends(current_session), session: DBSession = Depends(db)):
     require_role(session, record.user_id, org_id, READ)
-    return brand_data(scoped(session, Brand, org_id, item_id))
+    return brand_data(scoped(session, Brand, org_id, item_id), session)
 
 @router.put("/brands/{item_id}")
 def update_brand(org_id: int, item_id: int, data: BrandInput, record: Session = Depends(current_session), session: DBSession = Depends(db)):
@@ -77,7 +78,7 @@ def update_brand(org_id: int, item_id: int, data: BrandInput, record: Session = 
     item = scoped(session, Brand, org_id, item_id)
     item.name = data.name
     save(session)
-    return brand_data(item)
+    return brand_data(item, session)
 
 @router.delete("/brands/{item_id}", status_code=204)
 def delete_brand(org_id: int, item_id: int, record: Session = Depends(current_session), session: DBSession = Depends(db)):

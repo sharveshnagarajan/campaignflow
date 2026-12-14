@@ -20,6 +20,11 @@ class MediaTests(test_auth.AuthTests):
         image=self.client.get(private,headers=a)
         self.assertEqual(Image.open(io.BytesIO(image.content)).size,(1600,80))
         brand=self.client.post(base+"/brands",headers=a,json={"name":"North"}).json()["id"]
+        self.assertEqual(self.client.put(base+f"/brands/{brand}/logo",headers=b,json={"asset_id":aid}).status_code,403)
+        self.assertEqual(self.client.put(base+f"/brands/{brand}/logo",headers=a,json={"asset_id":aid}).status_code,200)
+        self.assertEqual(self.client.delete(private,headers=a).status_code,409)
+        self.assertEqual(self.client.get(base+f"/brands/{brand}",headers=a).json()["logo_id"],aid)
+        self.assertEqual(self.client.post(path,headers=a,content=b"x"*5000001).status_code,413)
         c=base+"/campaigns/"+str(self.client.post(base+"/campaigns",headers=a,json={"brand_id":brand,"slug":"summer","title":"Summer"}).json()["id"])
         blocks=[{"type":"hero","text":"Hello"},{"type":"text","text":"Description"},{"type":"cta","text":"Explore","url":"https://example.test"},{"type":"image","text":"Red banner","asset_id":aid}]
         self.assertEqual(self.client.put(c+"/content",headers=a,json={"version":0,"blocks":blocks}).status_code,200)
@@ -32,3 +37,16 @@ class MediaTests(test_auth.AuthTests):
         self.assertIn('alt="Red banner"',self.client.get("/p/alpha/summer").text)
         self.assertEqual(self.client.post(c+"/transition",headers=a,json={"status":"draft"}).status_code,200)
         self.assertEqual(self.client.get(public).status_code,404)
+
+
+    def test_asset_count_quota(self):
+        from backend.models import Asset
+        from sqlalchemy.orm import Session
+        a=self.account("quota@example.test")
+        org=self.client.post("/api/v1/organizations",headers=a,json={"name":"Quota","slug":"quota"}).json()["id"]
+        out=io.BytesIO()
+        Image.new("RGB",(1,1)).save(out,format="WEBP")
+        with Session(self.engine) as session:
+            session.add_all([Asset(organization_id=org,name="Fixture",content=out.getvalue()) for _ in range(100)])
+            session.commit()
+        self.assertEqual(self.client.post(f"/api/v1/organizations/{org}/assets",headers=a,content=out.getvalue()).status_code,409)

@@ -6,8 +6,8 @@ from fastapi.responses import Response
 from sqlalchemy import select, update, func
 from sqlalchemy.orm import Session as DBSession
 from backend.auth import db, current_session, require_role
-from backend.catalog import READ, EDIT, MANAGE, save
-from backend.models import Asset, Organization, Campaign, ContentRevision, Publication, Session
+from backend.catalog import READ, EDIT, MANAGE, save, scoped
+from backend.models import Asset, Organization, Campaign, ContentRevision, Publication, Session, Brand, BrandLogo
 
 router = APIRouter()
 prefix = "/api/v1/organizations/{org_id}/assets"
@@ -66,6 +66,7 @@ def delete(org_id:int,asset_id:int,record:Session=Depends(current_session),sessi
     row=asset(session,org_id,asset_id)
     for blocks in session.scalars(select(ContentRevision.blocks).join(Campaign).where(Campaign.organization_id==org_id)):
         if any(b.get("asset_id")==asset_id for b in json.loads(blocks)): raise HTTPException(409,"Asset is referenced by a revision")
+    if session.scalar(select(BrandLogo).where(BrandLogo.asset_id==asset_id).limit(1)): raise HTTPException(409,"Asset is a brand logo")
     session.delete(row);save(session)
 
 @router.get("/p/{organization}/{slug}/assets/{asset_id}")
@@ -74,3 +75,22 @@ def public_image(organization:str,slug:str,asset_id:int,session:DBSession=Depend
     if not result or not any(b.get("asset_id")==asset_id for b in json.loads(result[0].blocks)):
         raise HTTPException(404,"Asset not found")
     return image_response(asset(session,result[1],asset_id))
+
+from pydantic import BaseModel, Field
+
+class LogoInput(BaseModel):
+    asset_id: int | None = Field(default=None,gt=0)
+
+@router.put("/api/v1/organizations/{org_id}/brands/{brand_id}/logo")
+def logo(org_id:int,brand_id:int,payload:LogoInput,record:Session=Depends(current_session),session:DBSession=Depends(db)):
+    require_role(session,record.user_id,org_id,MANAGE)
+    lock_org(session,org_id)
+    scoped(session,Brand,org_id,brand_id)
+    row=session.get(BrandLogo,brand_id)
+    if payload.asset_id:
+        asset(session,org_id,payload.asset_id)
+        if row: row.asset_id=payload.asset_id
+        else: session.add(BrandLogo(brand_id=brand_id,asset_id=payload.asset_id))
+    elif row: session.delete(row)
+    save(session)
+    return {"asset_id":payload.asset_id}

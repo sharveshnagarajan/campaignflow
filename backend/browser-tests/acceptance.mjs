@@ -37,6 +37,10 @@ try {
  await click('#upload-media','Upload image');
  assert.match(await js("document.querySelector('#media-list').textContent"),/test.png/);
  await fill('#brand',{name:'North'});
+ await js("document.querySelector('#brand-list select').value='1'");
+ await click('#brand-list button','Set logo');
+ assert.equal(await js("document.querySelector('#brand-list img').alt"),'North');
+ assert.equal(await js("document.querySelector('#media-list img').complete"),true);
  await fill('#campaign',{brand_id:'1',title:'Summer',slug:'summer'});
  assert.match(await js("document.querySelector('#campaign-list').textContent"),/Summer/);
  prompts=['North revised'];await click('#brand-list button','Edit');
@@ -65,6 +69,7 @@ try {
  await js("document.querySelector('#block-type').value='image'");
  await click('#add-block','Add block');
  await js("document.querySelectorAll('#blocks textarea')[4].value='Test image';document.querySelectorAll('#blocks textarea')[4].dispatchEvent(new Event('input'));var s=document.querySelector('#blocks select');s.value='1';s.dispatchEvent(new Event('change'))");
+ assert.equal(await js("document.querySelector('#preview img').alt"),'Test image');
  await click('#save-content','Save content');
  await click('#quality-report','Check saved quality');
  assert.match(await js("document.querySelector('#findings').textContent"),/Ready for review/);
@@ -88,6 +93,8 @@ try {
  await js("document.querySelector('#lead-list select').value='qualified'");
  await click('#lead-list button','Update lead');
  assert.match(await js("document.querySelector('#lead-list').textContent"),/qualified/);
+ await js("document.querySelector('#analytics-filter').value='1';document.querySelector('#analytics-filter').dispatchEvent(new Event('change'))");
+ assert.match(await js("document.querySelector('#analytics-report').textContent"),/Page views: 1 · Enquiries: 1/);
  assert.equal((await fetch(publicUrl)).status,404);
  await click('#logout','Sign out');
  await fill('#login',{email:'beta@example.test',password:account.password},'#register');

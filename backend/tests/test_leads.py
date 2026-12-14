@@ -30,6 +30,9 @@ class LeadTests(test_auth.AuthTests):
         self.assertEqual(self.client.put(path,headers=a,json={"status":"qualified"}).json()["status"],"qualified")
         self.assertIn("'=1+1",self.client.get(base+"/leads.csv",headers=a).text)
         self.assertEqual(self.client.delete(path,headers=a).status_code,204)
+        self.assertEqual(self.client.get(base+"/analytics",headers=b).status_code,403)
+        metric=self.client.get(base+"/analytics",headers=a).json()[0]
+        self.assertEqual((metric["views"],metric["enquiries"]),(1,10))
         self.assertEqual(self.client.post(c+"/transition",headers=a,json={"status":"draft"}).status_code,200)
         self.assertEqual(self.client.post(public,data=form).status_code,404)
         self.assertEqual(safe("  @SUM(1)"),"'  @SUM(1)")

@@ -50,6 +50,8 @@ async def submit(organization: str, slug: str, request: Request, session: DBSess
         if count>=10:
             raise HTTPException(429,"Please try again later")
         session.add(Lead(campaign_id=item.id,name=data.name,email=data.email,message=data.message,status="new",created=int(time.time())))
+        from backend.analytics import increment
+        increment(session,item,"enquiries")
         save(session)
     return HTMLResponse("<!doctype html><html lang=en><title>Enquiry received</title><h1>Thank you for your enquiry.</h1></html>",headers={"Cache-Control":"no-store","Content-Security-Policy":"default-src 'none'; frame-ancestors 'none'"})
 

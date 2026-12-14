@@ -6,6 +6,9 @@ let org = '';
 let role = '';
 let busy = false;
 let assets = [];
+let metrics = [];
+const imageUrls = new Map();
+function clearImages() { imageUrls.forEach((url) => URL.revokeObjectURL(url)); imageUrls.clear(); }
 const notice = (message) => { $('notice').textContent = message; };
 async function api(path, method = 'GET', data = undefined) {
   const response = await fetch(`/api/v1${path}`, {
@@ -23,7 +26,8 @@ async function api(path, method = 'GET', data = undefined) {
 function reset() {
   token = ''; org = ''; role = ''; closeBuilder();
   $('auth').hidden = false; $('workspace').hidden = true; $('logout').hidden = true;
-  assets = []; $('media-list').replaceChildren(); $('media').hidden = true;
+  clearImages(); assets = []; $('media-list').replaceChildren(); $('media').hidden = true;
+  metrics = []; $('analytics-report').replaceChildren(); $('analytics-filter').replaceChildren(); $('analytics').hidden = true;
   $('lead-list').replaceChildren(); $('leads').hidden = true;
   $('org').replaceChildren(); $('brand-list').replaceChildren(); $('campaign-list').replaceChildren();
 }
@@ -60,10 +64,12 @@ async function refresh() {
   const manager = ['owner', 'admin'].includes(role);
   const editor = manager || role === 'author';
   const reviewer = manager || role === 'reviewer';
-  assets = []; $('media-list').replaceChildren(); $('media').hidden = !org || !editor;
+  clearImages(); assets = []; $('media-list').replaceChildren(); $('media').hidden = !org || !editor;
   if (org && editor) await loadMedia();
   $('lead-list').replaceChildren(); $('leads').hidden = !org || !manager;
   if (org && manager) await loadLeads();
+  metrics = []; $('analytics-report').replaceChildren(); $('analytics-filter').replaceChildren(); $('analytics').hidden = !org || !manager;
+  if (org && manager) await loadAnalytics();
   $('brand').hidden = !org || !manager; $('campaign').hidden = !org || !editor;
   if (!org) { item($('brand-list'), 'Create an organization to begin.'); return; }
   const [brands, campaigns] = await Promise.all([api(`${base()}/brands`), api(`${base()}/campaigns`)]);
@@ -71,7 +77,17 @@ async function refresh() {
   brands.forEach((brand) => {
     select.append(option(brand.id, brand.name));
     const row = item($('brand-list'), brand.name);
+    if (brand.logo_id && imageUrls.has(brand.logo_id)) {
+      row.append(mediaImage(brand.logo_id, brand.name));
+    }
     if (manager) {
+      const logo = document.createElement('select');
+      logo.setAttribute('aria-label', 'Brand logo');
+      logo.append(option('', 'No logo'));
+      assets.forEach((a) => logo.append(option(a.id, a.name)));
+      logo.value = brand.logo_id || '';
+      row.append(logo);
+      action(row, 'Set logo', async () => { await api(`${base()}/brands/${brand.id}/logo`, 'PUT', { asset_id: Number(logo.value) || null }); await refresh(); });
       action(row, 'Edit', async () => {
         const name = window.prompt('Brand name', brand.name);
         if (name !== null) { await api(`${base()}/brands/${brand.id}`, 'PUT', { name }); await refresh(); }
@@ -148,6 +164,9 @@ async function openBuilder(path, title) {
 function preview() {
   $('preview').replaceChildren();
   blocks.forEach((block) => {
+    if (block.type === 'image' && imageUrls.has(block.asset_id)) {
+      $('preview').append(mediaImage(block.asset_id, block.text)); return;
+    }
     const node = document.createElement(({ hero: 'h1', heading: 'h2' }[block.type] || 'p'));
     node.textContent = block.text;
     if (block.type === 'cta') node.className = 'preview-cta';
@@ -170,7 +189,7 @@ function renderBlocks() {
       select.append(option('', 'Choose image'));
       assets.forEach((a) => select.append(option(a.id, a.name)));
       select.value = block.asset_id || '';
-      select.addEventListener('change', () => { block.asset_id = Number(select.value) || null; });
+      select.addEventListener('change', () => { block.asset_id = Number(select.value) || null; preview(); });
       row.append(select);
     }
     if (block.type === 'cta') {
@@ -236,9 +255,15 @@ $('export-leads').addEventListener('click', () => run(async () => {
 
 async function loadMedia() {
   assets = await api(`${base()}/assets`);
+  clearImages();
+  await Promise.all(assets.map(async (a) => {
+    const response = await fetch(`/api/v1${base()}/assets/${a.id}`, { headers: { Authorization: `Bearer ${token}` } });
+    if (response.ok) imageUrls.set(a.id, URL.createObjectURL(await response.blob()));
+  }));
   $('media-list').replaceChildren();
   assets.forEach((a) => {
     const row = item($('media-list'), a.name);
+    if (imageUrls.has(a.id)) row.append(mediaImage(a.id, a.name));
     if (['owner', 'admin'].includes(role)) {
       action(row, 'Delete asset', async () => {
         if (window.confirm('Delete this asset?')) { await api(`${base()}/assets/${a.id}`, 'DELETE'); await loadMedia(); }
@@ -253,3 +278,22 @@ $('upload-media').addEventListener('click', () => run(async () => {
   if (!response.ok) throw new Error('Image upload rejected');
   $('media-file').value = ''; await loadMedia();
 }));
+
+function mediaImage(id, alt) {
+  const img = document.createElement('img');
+  img.src = imageUrls.get(id); img.alt = alt; img.className = 'asset-preview';
+  return img;
+}
+function renderAnalytics() {
+  const selected = $('analytics-filter').value;
+  const rows = metrics.filter((m) => !selected || String(m.id) === selected);
+  const views = rows.reduce((sum, m) => sum + m.views, 0);
+  const enquiries = rows.reduce((sum, m) => sum + m.enquiries, 0);
+  $('analytics-report').textContent = `Page views: ${views} · Enquiries: ${enquiries} · Enquiries per 100 views: ${views ? ((100 * enquiries) / views).toFixed(1) : 'N/A'}`;
+}
+async function loadAnalytics() {
+  metrics = await api(`${base()}/analytics`);
+  $('analytics-filter').replaceChildren(option('', 'All campaigns'), ...metrics.map((m) => option(m.id, m.title)));
+  renderAnalytics();
+}
+$('analytics-filter').addEventListener('change', renderAnalytics);

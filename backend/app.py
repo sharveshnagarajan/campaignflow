@@ -46,3 +46,6 @@ app.include_router(media_router)
 
 from backend.analytics import router as analytics_router
 app.include_router(analytics_router)
+
+from backend.eds import router as eds_router
+app.include_router(eds_router)

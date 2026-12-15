@@ -1,5 +1,7 @@
 # CampaignFlow v2 development tracker
 
+> Historical checkpoints. For the current local decision, item scores and outstanding checks, see the [release audit](LOCAL_RELEASE.md).
+
 Base v1.0.0 at 968b3595ff43433e08008b7a3072e15b008acfa4. Tag, default release/v1-local, public repository and successful Actions runs 49280263408, 49280263232 and 49280263303 verified. Original dirty files and stash a8275795 preserved. Demo on 8001 excluded. Use development/v2.0.0 and disposable databases only. No deployment or paid resources.
 
 | Phase | Acceptance gate | State |

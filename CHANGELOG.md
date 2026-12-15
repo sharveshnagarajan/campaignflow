@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased local verification
+
+- Separated local editorial checks from Qwen copy generation. The API identifies the origin and use of each suggestion. The workspace requires manual replacement and separate saving.
+- Added independent benchmark totals, an [editorial review](docs/EDITORIAL_REVIEW.md) and a disposable mixed workload and recovery drill.
+- Retained database head 0011 and existing dependencies. See the [release decision](docs/product/LOCAL_RELEASE.md) for evidence and holds.
+
 ## 2.0.0-rc.1 — local evaluation
 
 - Added shared database quotas and independent moderation, consent receipts, owner-assisted privacy workflows and bounded authentication input.

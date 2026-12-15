@@ -22,7 +22,7 @@ An active worker is necessary for scheduled actions and SMTP. Configure the task
 | CF_COOKIE_SESSIONS, CF_ORIGIN | Set 1 and an exact HTTPS origin for cookie authentication |
 | CF_REQUIRE_VERIFIED, CF_TEST_MAIL | Isolated verification tests use 1 for both. The test outbox is local to a process and has no retrieval API. Leave both off for ordinary bearer evaluation. |
 | CF_MODERATORS, CF_OPERATORS | Comma-separated verified account IDs without spaces, empty by default |
-| CF_OLLAMA_MODEL | Installed, local-only model on the same host. Empty disables suggestions. |
+| CF_OLLAMA_MODEL | Installed, local-only model on the same host. Empty disables creative generation. Rule-based editorial advice remains available. |
 | CF_SMTP_HOST, CF_SMTP_PORT | Only 127.0.0.1 or mailpit, port 1025 by default. Only verified .test recipients with email enabled. |
 | CF_LOG_REQUESTS | 1 enables request ID, duration and status logs. Disable access logs separately. |
 
@@ -52,6 +52,10 @@ The API port 18001 binds only to IPv4 loopback. Use the TLS endpoint for cookie 
 ## Observability
 
 Sign in as a verified operator and open Operations. Refresh for the responding process ID, uptime, mean duration, error percentage, 429 count, process CPU seconds, peak resident usage, database readiness, queued and failed jobs, last execution, login failures in 24 hours and pending or failed mail. RSS is in bytes on macOS and KiB on Linux. Request metrics are per process. Job and inbox counters are shared. Check /api/v1/ready before accepting work. Inspect worker exit status and logs if due tasks do not advance. A recent idle system may have no execution timestamp. Logs avoid message content and credentials. Never paste raw logs into public reports. External Prometheus and Grafana services are deferred to keep the evaluation footprint small.
+
+## Disposable release drill
+
+Run `.venv/bin/python -m tools.verify_release` from the repository root. The drill migrates isolated SQLite files, runs paired races, mixes reads with draft writes, backs up a fictional workspace and reopens a restored copy with credentials invalidated. It checks access boundaries and EDS output. It never runs Restic or contacts a live database. See the [release ledger](../docs/product/LOCAL_RELEASE.md) for the distinction between local and previous CI checks.
 
 ## Backup and restore
 

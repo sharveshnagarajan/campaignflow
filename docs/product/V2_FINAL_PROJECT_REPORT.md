@@ -1,5 +1,7 @@
 # CampaignFlow 2.0.0-rc.1 · Local evaluation report
 
+> Historical checkpoints. For the current local decision, item scores and outstanding checks, see the [release audit](LOCAL_RELEASE.md).
+
 ## 1. Executive summary
 
 The release candidate adds shared quotas, independent moderation, privacy actions, durable automation, an optional writing assistant, encrypted recovery drills, local HTTPS and a redesigned workspace. It is suitable for evaluation on fictional data. The stable v2 release is withheld. The strongest demonstrated results are **92.3% of the original roadmap** and **77.8% of the separate v2 gates** under the scoring rules below. These are scope assessments. They do not measure engineering effort, risk or commercial readiness.

@@ -21,10 +21,10 @@ if __name__ == "__main__":
     from backend.assistance import provider
 
     class FictionalProvider:
-        def suggest(self, brief):
-            if brief.task in {"quality recommendations", "improvements"}:
-                return {"suggestion": "Clarify the intended audience."}
-            return {"suggestion": "Fictional suggestion for review"}
+        def suggest(self, brief, *, deadline):
+            if brief.task == "cta":
+                return {"suggestion": "Learn more"}
+            return {"suggestion": "Evening drawing workshop"}
 
     if os.getenv("CF_REAL_AI") != "1":
         app.dependency_overrides[provider] = FictionalProvider

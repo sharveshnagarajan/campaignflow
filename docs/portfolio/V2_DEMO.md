@@ -13,6 +13,12 @@ Run `python -m backend.demo --check` to validate the fixture. Launch `python -m 
 | 1:40–2:05 | Open enquiries, preview retention, review the inbox and show the published HTML and asset manifest downloads. Do not present the preview as live Adobe integration. |
 | 2:05–2:40 | Sign out. Sign in as review@example.test. Open Moderation to inspect the fictional flag. Show the operator dashboard. Explain why a tenant member cannot act as its independent moderator. |
 
+## Rehearse the review step
+
+Use the [installation guide](../product/INSTALL_LOCAL.md) and the existing fictional draft. In New materials, set the description to “Visit the textile exhibition at Willow Hall on Friday. Book tickets online.” Select that text block and request quality recommendations. Show the rule-based label and the missing start time. Discard the advice. With the installed model enabled, request a headline. Read the actual provenance label aloud, check that the exhibition remains at Willow Hall and confirm that online refers to booking. If the assistant abstains, show that the original survives. Do not save or publish during the walkthrough.
+
+For an offline presentation, open the four screenshots linked below. They illustrate an earlier fixture and do not show the new provenance labels. Show the [review table](../EDITORIAL_REVIEW.md) beside the editor capture. Explain that the 29 successful responses in 30 requests comprised four model outputs and 25 rule outputs. The expanded trial returned 162 of 180 responses. Those are response counts, not editorial approval rates.
+
 ## Interview notes
 
 Explain the boundaries between transactional jobs and external delivery. A conditional database update prevents duplicate execution of the same due row. SMTP delivery after a process crash may repeat. Explain why role checks run at execution, which counters are per worker, why an encrypted backup can still contain erased records and why an EDS export is separate from Adobe authoring. Distinguish the short two-worker workload from sustained capacity testing.

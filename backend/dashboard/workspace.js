@@ -471,6 +471,7 @@ let requestId = 0;
 function discardCopy() {
   requestId += 1;
   pendingCopy = null;
+  $('suggestion-source').textContent = '';
   $('suggestion').textContent = '';
   $('use-copy').hidden = true;
 }
@@ -485,12 +486,18 @@ $('suggest').addEventListener('click', () => run(async () => {
     task, tone: $('copy-tone').value, text: original,
   });
   if (id !== requestId || block.text !== original || !blocks.includes(block)) return;
-  if (['quality recommendations', 'improvements'].includes(task)) {
-    $('suggestion').textContent = `Editorial advice for manual review — ${result.suggestion}`;
-    return;
+  const advice = ['quality recommendations', 'improvements'].includes(task);
+  if (result.kind !== (advice ? 'advice' : 'copy') || !['model', 'rules'].includes(result.source)) {
+    throw new Error('Unknown suggestion type. Request a new suggestion.');
   }
-  pendingCopy = { block, original, suggestion: result.suggestion };
+  let label = 'AI-generated copy';
+  if (result.source === 'rules') {
+    label = result.fallback ? 'Rule-based alternative from your text' : 'Rule-based editorial advice';
+  }
+  $('suggestion-source').textContent = label;
   $('suggestion').textContent = result.suggestion;
+  if (advice) return;
+  pendingCopy = { block, original, suggestion: result.suggestion };
   $('use-copy').hidden = false;
 }));
 $('use-copy').addEventListener('click', () => run(async () => {

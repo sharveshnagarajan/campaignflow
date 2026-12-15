@@ -8,6 +8,12 @@ Choose an organization before working. Create a brand, then a draft with a lower
 
 Add a hero, description and descriptive HTTPS action. Add optional images with meaningful alternative text and an enquiry block. Review any local suggestions before applying them, save, then run the saved quality checks. Address blocking findings, submit, approve and publish. Only the approved snapshot is visible. Unpublishing returns it to draft. If a save conflicts, preserve your text locally, reopen the latest revision and reconcile. Do not paste sensitive information into an AI request.
 
+## Review a writing suggestion
+
+Select one block and a task. **Rule-based editorial advice** identifies a missing detail and cannot replace the text. **AI-generated copy** comes from the local model. A **rule-based alternative** uses source text after a rejected model suggestion. If neither is suitable, keep the original. Check dates, venues, actions, booking methods and tone. Replace only the intended field. A short button label can omit important information from a full paragraph. Discard clears the suggestion. Replacement changes the unsaved draft only.
+
+The authenticated assist response includes suggestion, source (model or rules), kind (copy or advice) and fallback (true only for alternative copy). A 503 can indicate that no reliable suggestion exists. See the [editorial review](../EDITORIAL_REVIEW.md).
+
 ## Calendar and inbox
 
 Owners and admins can schedule publication of approved campaigns or withdrawal of approved or live campaigns. Select a device-local time. The browser converts it to UTC. Rescheduling accepts an ISO timestamp with an explicit offset. Check the conversion around daylight-saving transitions. Times after the signed 32-bit timestamp boundary in January 2038 are unavailable. Cancel pending entries from Schedule. History shows the last ten attempts per displayed job.

@@ -92,20 +92,26 @@ try {
  assert.match(await js("document.querySelector('#campaign-list').textContent"),/Winter/);
  await click('#campaign-list button','Page builder');
  await click('#add-block','Add block');
- await js("document.querySelector('#suggest').closest('details').open=true;document.querySelector('#blocks textarea').value='Original copy';document.querySelector('#blocks textarea').dispatchEvent(new Event('input'))");
+ await js("document.querySelector('#suggest').closest('details').open=true;document.querySelector('#blocks textarea').value='Join our evening drawing workshop. Reserve your seat online.';document.querySelector('#blocks textarea').dispatchEvent(new Event('input'))");
  const real = env.CF_REAL_AI === '1';
- for (const task of ['quality recommendations', 'improvements', 'headline']) {
+ for (const task of ['quality recommendations', 'improvements', ...(real ? [] : ['cta']), 'headline']) {
    await js(`document.querySelector('#copy-task').value='${task}';document.querySelector('#copy-task').dispatchEvent(new Event('change'));document.querySelector('#suggest').click()`);
    await wait(()=>js("document.querySelector('#suggestion').textContent"),450);
-   assert.equal(await js("document.querySelector('#blocks textarea').value"),'Original copy');
-   assert.equal(await js("document.querySelector('#use-copy').hidden"),task !== 'headline');
+   assert.equal(await js("document.querySelector('#blocks textarea').value"),'Join our evening drawing workshop. Reserve your seat online.');
+   assert.equal(await js("document.querySelector('#use-copy').hidden"),!['cta', 'headline'].includes(task));
+   const source = await js("document.querySelector('#suggestion-source').textContent");
+   if(task === 'cta') assert.equal(source,'Rule-based alternative from your text');
+   else if(task !== 'headline') assert.equal(source,'Rule-based editorial advice');
+   else if(!real) assert.equal(source,'AI-generated copy');
+   else assert.ok(['AI-generated copy','Rule-based alternative from your text'].includes(source));
    if(task !== 'headline') {
      await js("document.querySelector('#discard-copy').click()");
      assert.equal(await js("document.querySelector('#suggestion').textContent"),'');
+     assert.equal(await js("document.querySelector('#suggestion-source').textContent"),'');
    }
  }
  const reviewed=await js("document.querySelector('#suggestion').textContent");
- if(!real) assert.equal(reviewed,'Fictional suggestion for review');
+ if(!real) assert.equal(reviewed,'Evening drawing workshop');
  await js("document.querySelector('#use-copy').click()");
  await wait(()=>js("document.querySelector('#notice').textContent.startsWith('Draft updated')"));
  assert.equal(await js("document.querySelector('#blocks textarea').value"),reviewed);

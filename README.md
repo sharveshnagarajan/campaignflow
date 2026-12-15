@@ -2,11 +2,15 @@
 
 Local evaluation candidate for a multi-tenant campaign workspace. Use only fictional data and loopback services. The application includes approval snapshots, scoped moderation, consent receipts, durable scheduling, notifications, optional local writing assistance and EDS-compatible downloads.
 
-[V2 report](docs/product/V2_FINAL_PROJECT_REPORT.md) · [User and API guide](docs/product/V2_GUIDE.md) · [Operations](deploy/V2_OPERATIONS.md) · [Architecture](docs/architecture/V2.md) · [Demo](docs/portfolio/V2_DEMO.md) · [Security](SECURITY.md) · [Tracker](docs/product/V2_DEVELOPMENT_TRACKER.md)
+[Local release decision and roadmap audit](docs/product/LOCAL_RELEASE.md) · [Offline installation](docs/product/INSTALL_LOCAL.md) · [Editorial review](docs/EDITORIAL_REVIEW.md) · [Historical RC report](docs/product/V2_FINAL_PROJECT_REPORT.md) · [User and API guide](docs/product/V2_GUIDE.md) · [Operations](deploy/V2_OPERATIONS.md) · [Architecture](docs/architecture/V2.md) · [Demo](docs/portfolio/V2_DEMO.md) · [Security](SECURITY.md) · [Tracker](docs/product/V2_DEVELOPMENT_TRACKER.md)
 
 ![CampaignFlow dashboard with fictional activity](docs/portfolio/screenshots/v2-analytics.png)
 
-## Fresh local installation
+## Start with installed dependencies
+
+From the repository root run `.venv/bin/python -m backend.demo --check`, then `.venv/bin/python -m backend.demo`. Use the [offline guide](docs/product/INSTALL_LOCAL.md) for isolated setup and recovery checks. Keep linked dependency directories intact. This development snapshot preserves the RC version and adds the reviewed hybrid assistant. It has no stable tag.
+
+## Fresh local installation with registry access
 
 Use a clean checkout, Python 3.13, Node 24 and a POSIX shell. Keep all v1 data separate.
 
@@ -41,11 +45,12 @@ Open http://127.0.0.1:18001/workspace/. Run `python -m backend.worker` with the 
 npm run lint
 npx --no-install stylelint demo/demo.css backend/dashboard/workspace.css backend/dashboard/public.css
 python -m unittest discover -s backend/tests
+python -m tools.verify_release
 python tools/check_secrets.py
 node backend/browser-tests/acceptance.mjs
 ```
 
-Chrome acceptance requires a local Chrome executable. Set CHROME on platforms where the macOS application path does not apply. The [EDS guide](docs/architecture/eds.md) covers local authoring placeholders. Hosted staging, production email, model availability and live Adobe authoring are outside the verified local setup. See [v1 evidence](docs/product/FINAL_PROJECT_REPORT.md) for the preserved baseline.
+Chrome acceptance requires a local Chrome executable. Set CHROME on platforms where the macOS application path does not apply. The [EDS guide](docs/architecture/eds.md) covers local authoring placeholders. Installed Qwen2.5 1.5B was tested separately from rule-based suggestions. Hosted staging, production email and live Adobe authoring remain outside the local evaluation. See [v1 evidence](docs/product/FINAL_PROJECT_REPORT.md) for the preserved baseline.
 
 ## Attribution
 

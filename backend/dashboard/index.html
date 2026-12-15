@@ -35,10 +35,10 @@
 <section id="operations" hidden><h2>Operations</h2><button id="reload-ops">Refresh metrics</button><dl id="health"></dl></section>
 <section id="builder" hidden><h2>Landing page editor</h2><p id="builder-title"></p><label>Block type<select id="block-type"><option>hero</option><option>heading</option><option>text</option><option>cta</option><option>enquiry</option><option>image</option></select></label><button id="add-block">Add block</button><div id="blocks"></div>
 <details><summary>Local writing assistant</summary>
-<p>Only the selected text is sent to the configured local model. Exclude personal data. Check any claims before saving.</p>
+<p>Editorial advice uses local rules. Copy requests send the selected text to the local model and may use a rule-based alternative. Exclude personal data. Check any claims before saving.</p>
 <label>Source block<select id="copy-index"></select></label>
 <label>Suggestion<select id="copy-task"><option>headline</option><option>description</option><option>cta</option><option>rewrite</option><option>tone</option><option>summary</option><option>seo title</option><option>seo description</option><option>quality recommendations</option><option>improvements</option></select></label>
 <label>Tone<select id="copy-tone"><option>neutral</option><option>friendly</option><option>formal</option></select></label>
 <button id="suggest">Request suggestion</button>
-<p id="suggestion" role="status"></p><button id="use-copy" hidden>Replace original text</button>
+<div role="status"><strong id="suggestion-source"></strong><p id="suggestion"></p></div><button id="use-copy" hidden>Replace original text</button>
 <button id="discard-copy">Discard suggestion</button></details><button id="save-content">Save content</button><button id="close-builder">Close editor</button><button id="quality-report">Check saved quality</button><ul id="findings"></ul><label>Revision<select id="history"></select></label><button id="restore-content">Restore revision</button><h3>Live preview</h3><div id="preview"></div></section></div></section></main><dialog id="question" aria-labelledby="question-title"><form method="dialog"><h2 id="question-title"></h2><label id="answer-label">Value<input id="answer" required maxlength="120"></label><button value="cancel" formnovalidate>Cancel</button><button id="accept" value="accept">Continue</button></form></dialog></body></html>
